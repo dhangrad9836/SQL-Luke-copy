@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Projects — guided and solo work | MRI Ops SQL Bootcamp</title>
+<meta name="description" content="Three guided walkthrough projects and solo briefs for the MRI Ops SQL Bootcamp: exploratory analysis, star schema warehouse, incremental pipeline and the capstone.">
+<link rel="stylesheet" href="assets/css/styles.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2334e0cf'/%3E%3Ctext x='16' y='22' font-family='monospace' font-size='14' font-weight='bold' text-anchor='middle' fill='%2304121a'%3ESQL%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <a class="brand" href="index.html">
+    <span class="brand-mark">MR</span>
+    <span>MRI Ops SQL Bootcamp<small>4 weeks · data engineering</small></span>
+  </a>
+  <button class="menu-toggle" type="button" aria-expanded="false">Menu</button>
+  <nav class="nav" aria-label="Main">
+    <a href="index.html">Overview</a>
+    <a href="setup.html">Lab setup</a>
+    <a href="postgres.html">Postgres</a>
+    <a href="week-1.html">Week 1</a>
+    <a href="week-2.html">Week 2</a>
+    <a href="week-3.html">Week 3</a>
+    <a href="week-4.html">Week 4</a>
+    <a href="problems.html">Problems</a>
+    <a href="projects.html">Projects</a>
+    <a href="capstone.html">Capstone</a>
+  </nav>
+  <span class="progress-pill" data-scope="page" title="Checklist progress on this page">
+    <span class="ring"></span>
+    <span class="js-progress-label">0%</span>
+  </span>
+</header>
+
+<div class="layout">
+  <aside class="sidebar" aria-label="Projects navigation">
+    <div class="side-group">
+      <p class="side-title">Projects</p>
+      <a class="side-link" href="#ladder"><span class="n">0</span> How the ladder works</a>
+      <a class="side-link" href="#guided"><span class="n">1</span> Guided projects</a>
+      <a class="side-link" href="#solo"><span class="n">2</span> Solo briefs</a>
+      <a class="side-link" href="#repo"><span class="n">3</span> Repo standard</a>
+      <a class="side-link" href="#rubric"><span class="n">4</span> How work is graded</a>
+      <a class="side-link" href="#checklist"><span class="n">5</span> Submission checklist</a>
+    </div>
+    <div class="side-group">
+      <p class="side-title">Guided walkthroughs</p>
+      <a class="side-link" href="project-1.html"><span class="n">P1</span> Exploratory analysis</a>
+      <a class="side-link" href="project-2.html"><span class="n">P2</span> Star schema warehouse</a>
+      <a class="side-link" href="project-3.html"><span class="n">P3</span> Pipeline and marts</a>
+      <a class="side-link" href="capstone.html"><span class="n">C</span> Capstone</a>
+    </div>
+    <div class="side-group">
+      <p class="side-title">Course</p>
+      <a class="side-link" href="setup.html"><span class="n">S</span> Lab setup</a>
+      <a class="side-link" href="week-1.html"><span class="n">1</span> Week 1</a>
+      <a class="side-link" href="week-2.html"><span class="n">2</span> Week 2</a>
+      <a class="side-link" href="week-3.html"><span class="n">3</span> Week 3</a>
+      <a class="side-link" href="week-4.html"><span class="n">4</span> Week 4</a>
+    </div>
+  </aside>
+
+  <main id="main" class="content">
+    <div class="page-head">
+      <p class="eyebrow">Portfolio work</p>
+      <h1>Projects</h1>
+      <p class="lede">
+        You cannot learn data engineering by reading. This course gives you three guided walkthroughs
+        you build step by step, then solo briefs you build alone, then one capstone that combines everything.
+        All of it runs on the same MRI operations data.
+      </p>
+      <div class="meta-chips">
+        <span class="chip"><strong>3</strong> guided projects</span>
+        <span class="chip"><strong>4</strong> solo briefs</span>
+        <span class="chip"><strong>1</strong> capstone</span>
+        <span class="chip">Output: <strong>a GitHub repo you can show</strong></span>
+      </div>
+      <button class="btn btn--ghost sidebar-toggle" type="button" aria-expanded="false" style="margin-top:10px;">Show menu</button>
+    </div>
+
+    <h2 id="ladder">How the ladder works</h2>
+    <p>
+      The projects get harder in a straight line. Guided projects come with every query and the result you should see.
+      Solo briefs give you the question and the acceptance criteria, nothing else. The capstone gives you a business
+      scenario and a rubric.
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Level</th><th>You get</th><th>You produce</th><th>Time</th></tr></thead>
+        <tbody>
+          <tr><td>Guided project</td><td>Steps, SQL, expected numbers</td><td>The same result, understood</td><td>2–6 h</td></tr>
+          <tr><td>Solo brief</td><td>A question and acceptance criteria</td><td>Your own queries and README</td><td>2–4 h</td></tr>
+          <tr><td>Capstone</td><td>A scenario, a rubric, a review checklist</td><td>A pipeline, tests, docs, a 5-minute talk</td><td>12–20 h</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout callout--tip">
+      <span class="callout-title">One repo, not four</span>
+      <p>Keep every project in one repository as folders: <code>project-01-eda/</code>, <code>project-02-warehouse/</code>,
+      <code>project-03-pipeline/</code>, <code>capstone/</code>. A single repo with a clear history is easier to show
+      than four half-empty ones. Commit after every working step, not once at the end.</p>
+    </div>
+
+    <h2 id="guided">Guided projects</h2>
+
+    <div class="card-grid">
+      <a class="card" href="project-1.html">
+        <span class="tag">Guided · 2–3 hours</span>
+        <h3>1 · MRI operations exploratory analysis</h3>
+        <p>Answer six questions an imaging director would ask: monthly volume, room speed, protocol mix, access
+        attrition, report turnaround and data quality. Ends with a README that reads like a real analysis.</p>
+        <p class="pill-row" style="margin-bottom:0;">
+          <span class="pill">aggregates</span><span class="pill">joins</span><span class="pill">CASE</span><span class="pill">percentiles</span>
+        </p>
+      </a>
+      <a class="card" href="project-2.html">
+        <span class="tag">Guided · 4–6 hours</span>
+        <h3>2 · Raw to star schema warehouse</h3>
+        <p>Build the model a BI team would use: staging, deduplication on accession, four dimensions, one fact table
+        at a stated grain, six validation checks, a data dictionary and a clean merge to main.</p>
+        <p class="pill-row" style="margin-bottom:0;">
+          <span class="pill">DDL</span><span class="pill">ROW_NUMBER</span><span class="pill">surrogate keys</span><span class="pill">tests</span>
+        </p>
+      </a>
+      <a class="card" href="project-3.html">
+        <span class="tag">Guided · 5–6 hours</span>
+        <h3>3 · Incremental pipeline and marts</h3>
+        <p>Load a late feed, upsert without duplicates, prove idempotency, then build three marts: scanner utilisation,
+        report turnaround and protocol performance. Adds a run log and a publish step.</p>
+        <p class="pill-row" style="margin-bottom:0;">
+          <span class="pill">ON CONFLICT</span><span class="pill">watermark</span><span class="pill">marts</span><span class="pill">run log</span>
+        </p>
+      </a>
+    </div>
+
+    <div class="callout callout--warn">
+      <span class="callout-title">Guided does not mean copy and forget</span>
+      <p>After each guided project, close the page and rebuild one part from memory: one dimension, one mart, one test.
+      If you cannot, the project is not finished. The capstone will not wait for you.</p>
+    </div>
+
+    <h2 id="solo">Solo briefs</h2>
+    <p>These come from your weekly mini projects. Same data, no walkthrough. Each has acceptance criteria, so you can grade yourself.</p>
+
+    <details class="weekcard" open>
+      <summary class="weekcard-head">
+        <span class="wk">Solo 1</span>
+        <span><h3 style="font-size:17px;">Scanner capacity snapshot</h3><p class="sub">After Week 1 · 2–3 hours</p></span>
+        <span class="chev">▾</span>
+      </summary>
+      <div class="weekcard-body">
+        <p><strong>Question.</strong> How much of the fleet's bookable time was used last quarter, by room?</p>
+        <p><strong>Deliverables.</strong> A folder with at least three SQL files and a README; exams, completed, cancelled,
+        no-show and average scan minutes per room; a stated capacity assumption; a utilisation figure per room;
+        one finding and one limitation.</p>
+        <p><strong>Acceptance criteria.</strong> Quarter boundaries exact; unassigned exams not silently dropped;
+        capacity formula visible in SQL.</p>
+        <p style="margin-bottom:0;"><a class="btn" href="week-1.html#project">Open the brief →</a></p>
+      </div>
+    </details>
+
+    <details class="weekcard">
+      <summary class="weekcard-head">
+        <span class="wk">Solo 2</span>
+        <span><h3 style="font-size:17px;">Warehouse plus tests</h3><p class="sub">After Week 2 · 3–4 hours</p></span>
+        <span class="chev">▾</span>
+      </summary>
+      <div class="weekcard-body">
+        <p><strong>Question.</strong> Can you rebuild the star schema from empty, and prove it is correct?</p>
+        <p><strong>Deliverables.</strong> Build script, staging with deduplication, four dimensions, one fact table,
+        at least six tests, a README with a data dictionary and a test-results table.</p>
+        <p><strong>Acceptance criteria.</strong> One row per accession; every test returns zero rows; the build runs
+        twice with the same result.</p>
+        <p style="margin-bottom:0;"><a class="btn" href="week-2.html#project">Open the brief →</a></p>
+      </div>
+    </details>
+
+    <details class="weekcard">
+      <summary class="weekcard-head">
+        <span class="wk">Solo 3</span>
+        <span><h3 style="font-size:17px;">Utilisation and turnaround marts</h3><p class="sub">After Week 3 · 3–4 hours</p></span>
+        <span class="chev">▾</span>
+      </summary>
+      <div class="weekcard-body">
+        <p><strong>Question.</strong> Which rooms and protocols are drifting, month over month?</p>
+        <p><strong>Deliverables.</strong> Two marts, a month-over-month comparison, one CSV export, a README with
+        three findings and the chart you would build from the CSV.</p>
+        <p><strong>Acceptance criteria.</strong> Percentiles used, not only averages; denominators stated;
+        no mart built directly from raw.</p>
+        <p style="margin-bottom:0;"><a class="btn" href="week-3.html#project">Open the brief →</a></p>
+      </div>
+    </details>
+
+    <details class="weekcard">
+      <summary class="weekcard-head">
+        <span class="wk">Solo 4</span>
+        <span><h3 style="font-size:17px;">Capstone: pick one of three scenarios</h3><p class="sub">Week 4 · 12–20 hours</p></span>
+        <span class="chev">▾</span>
+      </summary>
+      <div class="weekcard-body">
+        <p><strong>Options.</strong> Scanner utilisation and downtime · protocol efficiency and room throughput ·
+        patient access, no-shows and scheduling.</p>
+        <p><strong>Deliverables.</strong> One warehouse, at least two marts, at least six tests, a run log,
+        a README with findings, a 5-minute presentation and a "what I would do with 10x data" section.</p>
+        <p style="margin-bottom:0;"><a class="btn btn--primary" href="capstone.html">Open the capstone →</a></p>
+      </div>
+    </details>
+
+    <h2 id="repo">Repo standard</h2>
+    <p>Every project follows the same layout. Recruiters and hiring managers recognise it in five seconds.</p>
+    <div class="diagram">your-sql-portfolio/
+├── README.md                 the front page: what, why, findings, how to run
+├── .gitignore                *.duckdb, .venv/, __pycache__/
+├── data/
+│   ├── csv/                  raw synthetic exports (safe to commit)
+│   └── README.md             where the data came from
+├── sql/
+│   ├── 00_setup.sql          schemas and raw tables
+│   ├── 10_staging.sql        clean, typed, deduplicated
+│   ├── 20_warehouse.sql      dimensions and fact
+│   ├── 30_marts.sql          question-shaped tables
+│   ├── 40_tests.sql          queries that return bad rows
+│   └── 50_incremental.sql    late feed and upserts
+├── docs/
+│   └── data_dictionary.md    table, column, type, meaning
+└── assets/                   charts or exported CSVs</div>
+
+    <h3>The README that gets you an interview</h3>
+    <p>Six sections, in this order. Keep it under two screen-heights.</p>
+    <ol class="steps">
+      <li><b>The question</b><br>One sentence, in business language. "How much of each scanner's bookable time is used, and where does downtime hurt most?"</li>
+      <li><b>The data</b><br>Source, row counts, date range, grain of the main table. Say that it is synthetic.</li>
+      <li><b>The model</b><br>Your star schema diagram and the grain statement, one line.</li>
+      <li><b>Findings</b><br>Three bullets, each with a number and a so-what. No screenshots of code.</li>
+      <li><b>Quality</b><br>Your tests and their results. "Six tests, all zero bad rows" is a strong line.</li>
+      <li><b>How to run it</b><br>Three commands. If someone cannot reproduce it in five minutes, it is not a portfolio project.</li>
+    </ol>
+
+    <div class="callout callout--danger">
+      <span class="callout-title">Data hygiene, non-negotiable</span>
+      <p>Never commit real patient data, DICOM files, RIS exports, staff names or site names. A de-identification
+      that "should be fine" is a reportable incident. Use the synthetic dataset in this course, and say in your README
+      that the data is synthetic.</p>
+    </div>
+
+    <h2 id="rubric">How work is graded</h2>
+    <p>Guided projects use a 20-point rubric at the end of each page. The capstone uses a 100-point rubric. Both score the same habits:</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Habit</th><th>What good looks like</th><th>What fails</th></tr></thead>
+        <tbody>
+          <tr><td>Grain</td><td>A written grain statement, and every count consistent with it</td><td>Two fact rows per study, nobody notices</td></tr>
+          <tr><td>Tests</td><td>Tests return zero rows, and the pipeline stops when they do not</td><td>"I checked it manually"</td></tr>
+          <tr><td>Reproducibility</td><td>Three commands rebuild everything from empty</td><td>A query that only works in one tab</td></tr>
+          <tr><td>Honesty</td><td>Denominators, nulls and limits stated</td><td>An average with no caveat, invented precision</td></tr>
+          <tr><td>Communication</td><td>A manager understands the README in two minutes</td><td>A wall of code screenshots</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="checklist">Submission checklist</h2>
+    <ul class="checklist">
+      <li><input type="checkbox" data-task-id="proj-1" id="proj-1"><label for="proj-1">One repo with one folder per project, each with a README.</label></li>
+      <li><input type="checkbox" data-task-id="proj-2" id="proj-2"><label for="proj-2">Every project rebuilds from an empty database with documented commands.</label></li>
+      <li><input type="checkbox" data-task-id="proj-3" id="proj-3"><label for="proj-3">The warehouse has a grain statement and a star schema diagram.</label></li>
+      <li><input type="checkbox" data-task-id="proj-4" id="proj-4"><label for="proj-4">At least six data quality tests exist and pass.</label></li>
+      <li><input type="checkbox" data-task-id="proj-5" id="proj-5"><label for="proj-5">Findings are numbers with a so-what, not descriptions of queries.</label></li>
+      <li><input type="checkbox" data-task-id="proj-6" id="proj-6"><label for="proj-6">No real patient data, DICOM files or identifiers are committed.</label></li>
+      <li><input type="checkbox" data-task-id="proj-7" id="proj-7"><label for="proj-7">The repo has a clear commit history with messages that say why.</label></li>
+      <li><input type="checkbox" data-task-id="proj-8" id="proj-8"><label for="proj-8">I can present the capstone in five minutes without reading my code.</label></li>
+    </ul>
+
+    <div class="callout callout--mri" style="margin-top:40px;">
+      <span class="callout-title">Start with a guided project</span>
+      <p>Project 1 needs only Week 1 SQL. You can start it today and finish it before you begin Week 2.</p>
+      <p style="margin-bottom:0;"><a class="btn btn--primary" href="project-1.html">Open Project 1 →</a> <a class="btn" href="capstone.html">See the capstone</a></p>
+    </div>
+
+  </main>
+</div>
+
+<footer class="footer">
+  <div class="footer-inner">
+    <div>
+      <strong style="color:var(--text);">MRI Ops SQL Bootcamp</strong><br>
+      Synthetic dataset · no protected health information.
+    </div>
+    <nav aria-label="Footer">
+      <a href="index.html">Overview</a>
+      <a href="setup.html">Lab setup</a>
+      <a href="postgres.html">PostgreSQL</a>
+      <a href="week-1.html">Week 1</a>
+      <a href="week-2.html">Week 2</a>
+      <a href="week-3.html">Week 3</a>
+      <a href="week-4.html">Week 4</a>
+      <a href="capstone.html">Capstone</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="assets/js/app.js"></script>
+</body>
+</html>

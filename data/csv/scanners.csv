@@ -1,0 +1,9 @@
+scanner_id,site_id,manufacturer,model,field_strength_t,install_date,software_version
+101,1,Siemens,MAGNETOM Vida,3.0,2021-03-14,VE11C
+102,1,GE,SIGNA Premier,3.0,2019-08-02,SIGNA MR30
+103,1,Siemens,MAGNETOM Altea,1.5,2016-05-27,VE11C
+104,2,Philips,Ingenia Ambition,1.5,2020-11-09,R5.7
+105,2,GE,SIGNA Voyager,3.0,2022-06-18,SIGNA MR30
+106,3,Siemens,MAGNETOM Sola,1.5,2018-02-21,VE11C
+107,3,Canon,Vantage Elan,1.5,2017-09-30,V6.0
+108,1,Siemens,MAGNETOM Vida,3.0,2024-01-15,XA30

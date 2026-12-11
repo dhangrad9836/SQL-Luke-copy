@@ -1,0 +1,30 @@
+protocol_id,protocol_name,body_part,sequence_label,sequence_type,requires_contrast,te_ms,tr_ms,slice_thickness_mm,acquisition_min
+2001,MRI Brain WO Contrast,Brain,T1 MPRAGE,T1,N,8.2,2000,1.0,18
+2002,MRI Brain WO Contrast,Brain,T2 TSE,T2,N,94.0,4200,4.0,14
+2003,MRI Brain WO Contrast,Brain,FLAIR,FLAIR,N,96.0,9000,4.0,16
+2004,MRI Brain WO Contrast,Brain,DWI EPI,DWI,N,88.0,5200,5.0,12
+2005,MRI Brain W Contrast,Brain,T1 MPRAGE,T1,Y,8.2,2000,1.0,18
+2006,MRI Brain W Contrast,Brain,T1 POST GAD,T1,Y,9.4,2100,1.0,17
+2007,MRI Pituitary WO/W Contrast,Brain,T1 Dynamic POST,T1,Y,12.0,450,2.0,22
+2008,MRI C-Spine,Spine,T2 Sag TSE,T2,N,108.0,3800,3.0,15
+2009,MRI C-Spine,Spine,T1 Sag TSE,T1,N,11.0,620,3.0,13
+2010,MRI L-Spine WO Contrast,Spine,T2 Sag TSE,T2,N,110.0,4000,3.0,16
+2011,MRI L-Spine WO Contrast,Spine,STIR,STIR,N,62.0,5000,4.0,14
+2012,MRI L-Spine W/WO Contrast,Spine,T1 POST GAD,T1,Y,12.5,700,3.0,14
+2013,MRI Knee WO Contrast,Musculoskeletal,PD FatSat,PD,N,38.0,3400,3.0,17
+2014,MRI Knee WO Contrast,Musculoskeletal,T2 FatSat,T2,N,76.0,4200,3.0,15
+2015,MRI Shoulder Arthrogram,Musculoskeletal,T1 FatSat,T1,Y,10.0,650,2.5,19
+2016,MRI Ankle WO Contrast,Musculoskeletal,PD FatSat,PD,N,36.0,3200,2.5,16
+2017,MRI Abdomen WO/W Contrast,Body,LAVA POST,T1,Y,4.2,4.0,5.0,12
+2018,MRI Abdomen WO/W Contrast,Body,T2 SSFSE,T2,N,88.0,1100,6.0,11
+2019,MRI Liver WO/W Contrast,Body,LAVA Dynamic,T1,Y,4.4,4.5,5.0,11
+2020,MRI Pelvis WO/W Contrast,Body,T2 Propeller,T2,N,102.0,5200,5.0,16
+2021,MRI Prostate Multiparametric,Body,DWI High-B,DWI,N,78.0,4800,3.0,24
+2022,MRI Prostate Multiparametric,Body,DCE Perfusion,T1,Y,3.6,5.0,3.0,26
+2023,MRCP,Body,3D MRCP,T2,N,620.0,4000,2.0,20
+2024,MRA Head WO Contrast,Vascular,TOF 3D,MRA,N,3.6,21.0,0.8,17
+2025,MRA Neck WO Contrast,Vascular,TOF 3D,MRA,N,4.1,24.0,0.9,18
+2026,MRI Cardiac Function,Cardiac,Cine SSFP,CINE,N,1.4,45.0,6.0,28
+2027,MRI Cardiac Viability,Cardiac,LGE,IR,Y,3.2,700,6.0,30
+2028,MRI Breast WO/W Contrast,Breast,DCE VIBRANT,T1,Y,2.4,5.4,1.2,24
+2029,MRI Breast WO/W Contrast,Breast,T2 STIR,STIR,N,68.0,4800,4.0,13

@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQL task sets — 40 graded query tasks | MRI Ops SQL Bootcamp</title>
+<meta name="description" content="Forty MRI operations SQL tasks graded easy, medium and hard. Write the query, check the result, then open the hint or the solution. Every answer matches the lab database.">
+<link rel="stylesheet" href="assets/css/styles.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2334e0cf'/%3E%3Ctext x='16' y='22' font-family='monospace' font-size='14' font-weight='bold' text-anchor='middle' fill='%2304121a'%3ESQL%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <a class="brand" href="index.html">
+    <span class="brand-mark">MR</span>
+    <span>MRI Ops SQL Bootcamp<small>4 weeks · data engineering</small></span>
+  </a>
+  <button class="menu-toggle" type="button" aria-expanded="false">Menu</button>
+  <nav class="nav" aria-label="Main">
+    <a href="index.html">Overview</a>
+    <a href="setup.html">Lab setup</a>
+    <a href="postgres.html">Postgres</a>
+    <a href="week-1.html">Week 1</a>
+    <a href="week-2.html">Week 2</a>
+    <a href="week-3.html">Week 3</a>
+    <a href="week-4.html">Week 4</a>
+    <a href="problems.html">Problems</a>
+    <a href="projects.html">Projects</a>
+    <a href="capstone.html">Capstone</a>
+  </nav>
+</header>
+
+<main id="main" class="layout layout--single">
+
+  <div class="page-head">
+    <p class="eyebrow">Practice · graded SQL task sets</p>
+    <h1>Forty SQL tasks. Three levels. One MRI lab.</h1>
+    <p class="lede">
+      Each task is a query an imaging operations team needs: scanner volume, protocol time, late reports.
+      You write the SQL in your own lab. The page gives the result shape to check against, a hint,
+      and the solution for when you are done.
+    </p>
+    <div class="meta-chips">
+      <span class="chip"><strong>40</strong> SQL tasks</span>
+      <span class="chip"><strong>16</strong> easy</span>
+      <span class="chip"><strong>16</strong> medium</span>
+      <span class="chip"><strong>8</strong> hard</span>
+      <span class="chip">hint + solution for every task</span>
+    </div>
+  </div>
+
+  <h2 id="how">How a task works</h2>
+  <p>
+    Do the lesson walkthrough first. Then open the task set for that week and write the query yourself.
+    You get the question, the columns and the row count to aim for, and a hint if you get stuck.
+    The solution stays closed until you open it. Compare your query with it, not your memory.
+  </p>
+  <ol class="steps">
+    <li><b>Read the task</b>The brief says what to return. The check line says how many rows and which columns.</li>
+    <li><b>Write the query</b>Start from the walkthrough pattern in the lesson. Change the tables, filters and groups.</li>
+    <li><b>Check the shape</b>Row count and column names must match the check line. That is how you know you are close.</li>
+    <li><b>Open the solution</b>Only after a real attempt. If yours differs, decide which one you would put in a repo.</li>
+  </ol>
+  <div class="card-grid">
+    <div class="card">
+      <span class="tag">Easy</span>
+      <h4>One table, one clause</h4>
+      <p>Count, filter, sort, group. If you did the walkthrough, you have written this shape already.</p>
+    </div>
+    <div class="card">
+      <span class="tag">Medium</span>
+      <h4>Join plus logic</h4>
+      <p>A join, a filter and a calculation, or a window over a grouped result. This is most of the job.</p>
+    </div>
+    <div class="card">
+      <span class="tag">Hard</span>
+      <h4>Plan before you type</h4>
+      <p>Pareto cuts, orphan audits, a backfill that cannot duplicate. Write the steps on paper, then code them.</p>
+    </div>
+  </div>
+  <p class="small muted">All answers run on DuckDB. On the PostgreSQL track, use the
+  <a href="postgres.html#map">syntax map</a> for the handful of functions that differ.</p>
+
+
+<div class="filter-row" role="group" aria-label="Filter problems by difficulty">
+<button class="filter-btn is-on" type="button" data-diff="all">All <span class="filter-count">40</span></button>
+<button class="filter-btn" type="button" data-diff="easy">Easy <span class="filter-count">16</span></button>
+<button class="filter-btn" type="button" data-diff="medium">Medium <span class="filter-count">16</span></button>
+<button class="filter-btn" type="button" data-diff="hard">Hard <span class="filter-count">8</span></button>
+<span class="small muted filter-note" id="filter-note">Showing all 40 problems.</span>
+</div>
+<div class="callout callout--mri"><span class="callout-title">How to work a problem</span><p>Read the question. Write the query yourself. Open the hint only when you are stuck. Then open the solution and compare. The answer under the solution came from the lab database, so it is the answer your query must return.</p><p style="margin-bottom:0;">Start at Easy. A task is finished when you can explain the query out loud, not when it runs.</p></div>
+<section id="week-1">
+<h2>Week 1 · Foundations</h2>
+<p>Ask the raw RIS and PACS exports real questions. These problems use <code>raw.*</code> and <code>staging.*</code>.</p>
+<p class="small muted">Topics: SELECT, filters, CASE, aggregates, joins, CTEs · 10 tasks · 2 hard · write the query, then check the solution</p>
+<article class="exercise problem" data-problem data-diff="easy" id="p1-1">
+  <div class="exercise-head"><span class="badge badge--ok">Easy</span><h4>Task 1.1 — Count every exam</h4><span class="small muted">Week 1</span></div>
+  <p class="task"><span class="task-label">Your task</span>Write a query that counts every row in <code>raw.exams</code> and names the column <code>exams</code>.</p>
+  <p class="small muted">Check your result: <strong>1 row</strong>, columns <code>exams</code>.</p>
+  <details class="hint"><summary>Hint</summary><p><code>count(*)</code> counts rows. <code>count(column)</code> skips NULLs in that column. You want every row.</p></details>
+  <details class="solution"><summary>Show solution</summary>
+    <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT count(*) AS exams
+FROM raw.exams;</code></pre></div>
+    <p class="small">Answer: <strong>11160</strong>.</p>
+    <p class="small muted">This is the raw feed, so it still holds the duplicate accessions you clean in Week 2.</p>
+  </details>
+</article>
+<article class="exercise problem" data-problem data-diff="easy" id="p1-2">
+  <div class="exercise-head"><span class="badge badge--ok">Easy</span><h4>Task 1.2 — Status mix</h4><span class="small muted">Week 1</span></div>
+  <p class="task"><span class="task-label">Your task</span>Write a query that counts the exams in each <code>status</code>, largest count first.</p>
+  <p class="small muted">Check your result: <strong>3 rows</strong>, columns <code>status</code>, <code>exams</code>.</p>
+  <details class="hint"><summary>Hint</summary><p>Group by the column, count the rows, order by the count.</p></details>
+  <details class="solution"><summary>Show solution</summary>
+    <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT status, count(*) AS exams
+FROM raw.exams
+GROUP BY status
+ORDER BY exams DESC;</code></pre></div>
+    <p class="small">Output (3 rows): <code>completed · 10731; cancelled · 321; no-show · 108</code></p>
+    <p class="small muted">Three statuses only. A value that is not in this list is a data quality problem, not a new status.</p>
+  </details>
+</article>
+<article class="exercise problem" data-problem data-diff="easy" id="p1-3">
+  <div class="exercise-head"><span class="badge badge--ok">Easy</span><h4>Task 1.3 — Read the scanner fleet</h4><span class="small muted">Week 1</span></div>
+  <p class="task"><span class="task-label">Your task</span>Write a query that lists every scanner with its id, manufacturer, model and field strength. Strongest field first, then id.</p>
+  <p class="small muted">Check your result: <strong>8 rows</strong>, columns <code>scanner_id</code>, <code>manufacturer</code>, <code>model</code>, <code>field_strength_t</code>.</p>
+  <details class="hint"><summary>Hint</summary><p>Two sort keys. Field strength is <code>DECIMAL</code>, so it sorts as a number.</p></details>
+  <details class="solution"><summary>Show solution</summary>
+    <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT scanner_id, manufacturer, model, field_strength_t
+FROM raw.scanners
+ORDER BY field_strength_t DESC, scanner_id;</code></pre></div>
+    <p class="small">Output (8 rows): <code>101 · Siemens · MAGNETOM Vida · 3.0; 102 · GE · SIGNA Premier · 3.0; 105 · GE · SIGNA Voyager · 3.0; 108 · Siemens · MAGNETOM Vida · 3.0; 103 · Siemens · MAGNETOM Altea · 1.5; 104 · Philips · Ingenia Ambition · 1.5</code> … and 2 more.</p>
+    <p class="small muted">Two <code>MAGNETOM Vida</code> rows: same model, different room. Always check whether a report needs the model or the scanner id.</p>
+  </details>
+</article>
+<article class="exercise problem" data-problem data-diff="easy" id="p1-4">
+  <div class="exercise-head"><span class="badge badge--ok">Easy</span><h4>Task 1.4 — Which coils do we use?</h4><span class="small muted">Week 1</span></div>
+  <p class="task"><span class="task-label">Your task</span>Write a query that lists each distinct <code>coil</code> in <code>raw.series</code>, alphabetically.</p>
+  <p class="small muted">Check your result: <strong>5 rows</strong>, columns <code>coil</code>.</p>
+  <details class="hint"><summary>Hint</summary><p><code>SELECT DISTINCT</code> removes duplicate rows from the output.</p></details>
+  <details class="solution"><summary>Show solution</summary>
+    <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT DISTINCT coil
+FROM raw.series
+ORDER BY coil;</code></pre></div>
+    <p class="small">Output (5 rows): <code>Body; Flex; Head; Knee; Spine</code></p>
+    <p class="small muted">A short list is easy to check. If you see an empty string or a stray space, that is a cleaning task for Week 2, not a coil.</p>
+  </details>
+</article>
+<article class="exercise problem" data-problem data-diff="medium" id="p1-5">
+  <div class="exercise-head"><span class="badge badge--warn">Medium</span><h4>Task 1.5 — Busiest three months</h4><span class="small muted">Week 1</span></div>
+  <p class="task"><span class="task-label">Your task</span>Write a query that counts exams per month as <code>YYYY-MM</code> and returns the three busiest months.</p>
+  <p class="small muted">Check your result: <strong>3 rows</strong>, columns <code>month_key</code>, <code>exams</code>.</p>
+  <details class="hint"><summary>Hint</summary><p><code>strftime(scheduled_at, '%Y-%m')</code> makes the month key. PostgreSQL uses <code>to_char</code>.</p></details>
+  <details class="solution"><summary>Show solution</summary>
+    <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT strftime(scheduled_at, &#x27;%Y-%m&#x27;) AS month_key, count(*) AS exams
+FROM raw.exams
+GROUP BY 1
+ORDER BY exams DESC, month_key
+LIMIT 3;</code></pre></div>
+    <p class="small">Output (3 rows): <code>2025-12 · 661; 2025-01 · 660; 2025-07 · 654</code></p>
+    <p class="small muted">The second sort key keeps ties stable, so the answer is the same on every run.</p>
+  </details>
+</article>
+<article class="exercise problem" data-problem data-diff="medium" id="p1-6">
+  <div class="exercise-head"><span class="badge badge--warn">Medium</span><h4>Task 1.6 — Who is insured?</h4><span class="small muted">Week 1</span></div>
+  <p class="task"><span class="task-label">Your task</span>Write a query that counts patients per insurance group, replaces a missing value with <code>(missing)</code>, and returns the top four groups.</p>
+  <p class="small muted">Check your result: <strong>4 rows</strong>, columns <code>insurance</code>, <code>patients</code>.</p>
+  <details class="hint"><summary>Hint</summary><p><code>coalesce(insurance, '(missing)')</code> fills the gap. Group by the expression, not the raw column.</p></details>
+  <details class="solution"><summary>Show solution</summary>
+    <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT coalesce(insurance, &#x27;(missing)&#x27;) AS insurance,
+       count(*) AS patients
+FROM raw.patients
+GROUP BY 1
+ORDER BY patients DESC
+LIMIT 4;</code></pre></div>
+    <p class="small">Output (4 rows): <code>Medicaid · 448; Medicare · 448; (missing) · 434; Workers Comp · 431</code></p>
+    <p class="small muted">The missing group is the one that matters for access reporting: you cannot bill a plan you do not know.</p>
+  </details>
+</article>
+<article class="exercise problem" data-problem data-diff="medium" id="p1-7">
+  <div class="exercise-head"><span class="badge badge--warn">Medium</span><h4>Task 1.7 — Average lies, median tells</h4><span class="small muted">Week 1</span></div>
+  <p class="task"><span class="task-label">Your task</span>Write a query that shows completed exams per body part with the average and median scan minutes, longest median first.</p>
+  <p class="small muted">Check your result: <strong>7 rows</strong>, columns <code>body_part</code>, <code>completed_exams</code>, <code>avg_min</code>, <code>median_min</code>.</p>
+  <details class="hint"><summary>Hint</summary><p><code>quantile_cont(x, 0.5)</code> is the median in DuckDB. PostgreSQL uses <code>percentile_cont(0.5) WITHIN GROUP (ORDER BY x)</code>.</p></details>
+  <details class="solution"><summary>Show solution</summary>
+    <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT body_part,
+       count(*) AS completed_exams,
+       round(avg(scan_minutes), 1) AS avg_min,
+       round(quantile_cont(scan_minutes, 0.5), 1) AS median_min
+FROM staging.stg_exams
+WHERE status = &#x27;completed&#x27; AND scan_minutes IS NOT NULL
+GROUP BY 1
+ORDER BY median_min DESC;</code></pre></div>
+    <p class="small">Output (7 rows): <code>Breast · 566 · 62.7 · 63; Body · 2812 · 62.4 · 62; Vascular · 1105 · 62.3 · 62; Cardiac · 1089 · 61.9 · 62; Musculoskeletal · 1666 · 42.6 · 43; Spine · 1766 · 42.6 · 43</code> … and 1 more.</p>
+    <p class="small muted">When the average and the median disagree by more than a minute or two, the tail is doing the talking.</p>
+  </details>
+</article>
+<article class="exercise problem" data-problem data-diff="medium" id="p1-8">
+  <div class="exercise-head"><span class="badge badge--warn">Medium</span><h4>Task 1.8 — Lost slots by site</h4><span class="small muted">Week 1</span></div>
+  <p class="task"><span class="task-label">Your task</span>Write a query that shows exams, lost exams (cancelled plus no-show) and lost percentage per site, worst site first.</p>
+  <p class="small muted">Check your result: <strong>3 rows</strong>, columns <code>site_name</code>, <code>exams</code>, <code>lost_exams</code>, <code>lost_pct</code>.</p>
+  <details class="hint"><summary>Hint</summary><p>Count the bad statuses with <code>CASE</code> inside <code>sum()</code>. Guard the division with <code>100.0</code> so the result is not an integer.</p></details>
+  <details class="solution"><summary>Show solution</summary>
+    <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT s.site_name,
+       count(*) AS exams,
+       sum(CASE WHEN e.status IN (&#x27;cancelled&#x27;, &#x27;no-show&#x27;) THEN 1 ELSE 0 END) AS lost_exams,
+       round(100.0 * sum(CASE WHEN e.status IN (&#x27;cancelled&#x27;, &#x27;no-show&#x27;) THEN 1 ELSE 0 END) / count(*), 2) AS lost_pct
+FROM raw.exams e
+JOIN raw.sites s USING (site_id)
+GROUP BY 1
+ORDER BY lost_pct DESC;</code></pre></div>
+    <p class="small">Output (3 rows): <code>Northgate Imaging Center · 5860 · 238 · 4.06; Riverbend Hospital MRI · 3020 · 115 · 3.81; Cascade Ortho &amp; Spine · 2240 · 76 · 3.39</code></p>
+    <p class="small muted"><code>INNER JOIN</code> drops the exams with no site. That is correct here, because a loss you cannot attribute to a site is a data problem. Say so in your report.</p>
+  </details>
+</article>
+<article class="exercise problem" data-problem data-diff="hard" id="p1-9">
+  <div class="exercise-head"><span class="badge badge--danger">Hard</span><h4>Task 1.9 — The slow 3.0T room</h4><span class="small muted">Week 1</span></div>
+  <p class="task"><span class="task-label">Your task</span>Write a query that returns the 3.0T scanner with the highest average scan minutes among rooms with 500 or more completed exams.</p>
+  <p class="small muted">Check your result: <strong>1 row</strong>, columns <code>scanner_label</code>, <code>completed_exams</code>, <code>avg_scan_minutes</code>.</p>
+  <details class="hint"><summary>Hint</summary><p>Filter in <code>WHERE</code>, filter the groups in <code>HAVING</code>. Join the fact to the scanner dimension first.</p></details>
+  <details class="solution"><summary>Show solution</summary>
+    <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT sc.scanner_label,
+       count(*) AS completed_exams,
+       round(avg(f.scan_minutes), 1) AS avg_scan_minutes
+FROM wh.fact_exam f
+JOIN wh.dim_scanner sc ON sc.scanner_key = f.scanner_key
+WHERE f.is_completed = 1
+  AND sc.field_strength_t = 3.0
+GROUP BY 1
+HAVING count(*) &gt;= 500
+ORDER BY avg_scan_minutes DESC
+LIMIT 1;</code></pre></div>
+    <p class="small">Output (1 row): <code>MR-108 Siemens MAGNETOM Vida (3.0T) · 752 · 52</code></p>
+    <p class="small muted">The <code>HAVING</code> clause is the point of the problem. Without it, a small room with a bad week wins the league table.</p>
+  </details>
+</article>
+<article class="exercise problem" data-problem data-diff="hard" id="p1-10">
+  <div class="exercise-head"><span class="badge badge--danger">Hard</span><h4>Task 1.10 — Busiest month per site</h4><span class="small muted">Week 1</span></div>
+  <p class="task"><span class="task-label">Your task</span>Write a query that returns the busiest month and its exam count for each site, one row per site.</p>
+  <p class="small muted">Check your result: <strong>3 rows</strong>, columns <code>site_name</code>, <code>month_key</code>, <code>exams</code>.</p>
+  <details class="hint"><summary>Hint</summary><p>Two steps: group to month level, then <code>row_number()</code> per site ordered by exams. Keep <code>rn = 1</code>.</p></details>
+  <details class="solution"><summary>Show solution</summary>
+    <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>WITH monthly AS (
+    SELECT s.site_name,
+           strftime(e.scheduled_at, &#x27;%Y-%m&#x27;) AS month_key,
+           count(*) AS exams
+    FROM raw.exams e
+    JOIN raw.sites s USING (site_id)
+    GROUP BY 1, 2
+), ranked AS (
+    SELECT site_name, month_key, exams,
+           row_number() OVER (PARTITION BY site_name ORDER BY exams DESC, month_key) AS rn
+    FROM monthly
+)
+SELECT site_name, month_key, exams
+FROM ranked
+WHERE rn = 1
+ORDER BY site_name;</code></pre></div>
+    <p class="small">Output (3 rows): <code>Cascade Ortho &amp; Spine · 2025-05 · 161; Northgate Imaging Center · 2026-01 · 359; Riverbend Hospital MRI · 2026-04 · 188</code></p>
+    <p class="small muted">A window runs after <code>GROUP BY</code>. You cannot filter on <code>rn</code> in the same <code>WHERE</code>, which is why it sits in a CTE.</p>
+  </details>
+</article>
+</section>
+<section id="week-2">
+<h2>Week 2 · Modelling and production SQL</h2>
+<p>Work inside the warehouse. The numbers here are the numbers your pipeline will be tested against.</p>
+<p class="small muted">Topics: Star schema, deduplication, SCD2, incremental feeds, data tests · 10 tasks · 2 hard · write the query, then check the solution</p>
+<article class="exercise problem" data-problem data-diff="easy" id="p2-1">
+  <div class="exercise-head"><span class="badge badge--ok">Easy</span><h4>Task 2.1 — One row per study</h4><span class="small muted">Week 2</span></div>
+  <p class="task"><span class="task-label">Your task</span>Write a query that counts the rows in <code>wh.fact_exam</code>.</p>
+  <p class="small muted">Check your result: <strong>1 row</strong>, columns <code>fact_rows</code>.</p>
+  <details class="hint"><summary>Hint</summary><p>The fact table is at exam grain: one row per study.</p></details>
+  <details class="solution"><summary>Show solution</summary>
+    <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT count(*) AS fact_rows
+FROM wh.fact_exam;</code></pre></div>
+    <p class="small">Answer: <strong>11000</strong>.</p>
+    <p class="small muted">Compare this with 11,160 raw rows. The 160 difference is the duplicate accessions you removed.</p>
+  </details>
+</article>
+<article class="exercise problem" data-problem data-diff="easy" id="p2-2">
+  <div class="exercise-head"><span class="badge badge--ok">Easy</span><h4>Task 2.2 — Size of each dimension</h4><span class="small muted">Week 2</span></div>
+  <p class="task"><span class="task-label">Your task</span>Write a query that returns one row per dimension with its name and row count, for four dimensions.</p>
+  <p class="small muted">Check your result: <strong>4 rows</strong>, columns <code>dimension</code>, <code>rows</code>.</p>
+  <details class="hint"><summary>Hint</summary><p><code>UNION ALL</code> stacks the results. Keep the column names the same in every branch.</p></details>
+  <details class="solution"><summary>Show solution</summary>
+    <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT &#x27;dim_patient&#x27; AS dimension, count(*) AS rows FROM wh.dim_patient
+UNION ALL SELECT &#x27;dim_scanner&#x27;, count(*) FROM wh.dim_scanner
+UNION ALL SELECT &#x27;dim_protocol&#x27;, count(*) FROM wh.dim_protocol
+UNION ALL SELECT &#x27;dim_date&#x27;, count(*) FROM wh.dim_date;</code></pre></div>
+    <p class="small">Output (4 rows): <code>dim_patient · 2600; dim_scanner · 8; dim_protocol · 29; dim_date · 1096</code></p>
+    <p class="small muted"><code>dim_date</code> covers three years of calendar days, not exam days. A calendar is built once and reused.</p>
+  </details>
+</article>
+<article class="exercise problem" data-problem data-diff="easy" id="p2-3">
+  <div class="exercise-head"><span class="badge badge--ok">Easy</span><h4>Task 2.3 — Completed but never reported</h4><span class="small muted">Week 2</span></div>
+  <p class="task"><span class="task-label">Your task</span>Write a query that counts completed exams that have no report.</p>
+  <p class="small muted">Check your result: <strong>1 row</strong>, columns <code>completed_without_report</code>.</p>
+  <details class="hint"><summary>Hint</summary><p>Filter both conditions with <code>AND</code>. Do not use <code>tat_minutes = NULL</code>.</p></details>
+  <details class="solution"><summary>Show solution</summary>
+    <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT count(*) AS completed_without_report
+FROM wh.fact_exam
+WHERE is_completed = 1
+  AND tat_minutes IS NULL;</code></pre></div>
+    <p class="small">Answer: <strong>153</strong>.</p>
+    <p class="small muted">This is the number that goes in a data quality report. Week 2 turns it into a test that fails loudly.</p>
+  </details>
+</article>
+<article class="exercise problem" data-problem data-diff="easy" id="p2-4">
+  <div class="exercise-head"><span class="badge badge--ok">Easy</span><h4>Task 2.4 — How many protocols need contrast?</h4><span class="small muted">Week 2</span></div>
+  <p class="task"><span class="task-label">Your task</span>Write a query that returns the number of protocols and the number that require contrast.</p>
+  <p class="small muted">Check your result: <strong>1 row</strong>, columns <code>protocols</code>, <code>with_contrast</code>.</p>
+  <details class="hint"><summary>Hint</summary><p><code>requires_contrast</code> is a BOOLEAN in the warehouse, so <code>CASE WHEN requires_contrast THEN 1</code> is enough.</p></details>
+  <details class="solution"><summary>Show solution</summary>
+    <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT count(*) AS protocols,
+       sum(CASE WHEN requires_contrast THEN 1 ELSE 0 END) AS with_contrast
+FROM wh.dim_protocol;</code></pre></div>
+    <p class="small">Output (1 row): <code>29 · 10</code></p>
+    <p class="small muted">The source column was <code>'Y'</code>/<code>'N'</code> text. Typing it in staging means every later query is simple.</p>
+  </details>
+</article>
+<article class="exercise problem" data-problem data-diff="medium" id="p2-5">
+  <div class="exercise-head"><span class="badge badge--warn">Medium</span><h4>Task 2.5 — Prove the fact grain</h4><span class="small muted">Week 2</span></div>
+  <p class="task"><span class="task-label">Your task</span>Write a query that returns fact rows, distinct accessions and the difference, to prove the fact grain.</p>
+  <p class="small muted">Check your result: <strong>1 row</strong>, columns <code>fact_rows</code>, <code>distinct_accessions</code>, <code>duplicate_rows</code>.</p>
+  <details class="hint"><summary>Hint</summary><p><code>count(*)</code> minus <code>count(DISTINCT accession)</code> is your duplicate count.</p></details>
+  <details class="solution"><summary>Show solution</summary>
+    <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT count(*) AS fact_rows,
+       count(DISTINCT accession) AS distinct_accessions,
+       count(*) - count(DISTINCT accession) AS duplicate_rows
+FROM wh.fact_exam;</code></pre></div>
+    <p class="small">Output (1 row): <code>11000 · 11000 · 0</code></p>
+    <p class="small muted">This three-number check is the first test in every warehouse review. Save it as a query you can paste.</p>
+  </details>
+</article>
+<article class="exercise problem" data-problem data-diff="medium" id="p2-6">
+  <div class="exercise-head"><span class="badge badge--warn">Medium</span><h4>Task 2.6 — Orphan patient keys</h4><span class="small muted">Week 2</span></div>
+  <p class="task"><span class="task-label">Your task</span>Write a query that counts fact rows whose patient key is missing from the patient dimension.</p>
+  <p class="small muted">Check your result: <strong>1 row</strong>, columns <code>orphan_patient_keys</code>.</p>
+  <details class="hint"><summary>Hint</summary><p><code>LEFT JOIN</code> the dimension, then keep the rows where the dimension key is NULL. Ignore facts with a NULL key on purpose.</p></details>
+  <details class="solution"><summary>Show solution</summary>
+    <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT count(*) AS orphan_patient_keys
+FROM wh.fact_exam f
+LEFT JOIN wh.dim_patient p ON p.patient_key = f.patient_key
+WHERE f.patient_key IS NOT NULL
+  AND p.patient_key IS NULL;</code></pre></div>
+    <p class="small">Answer: <strong>0</strong>.</p>
+    <p class="small muted">Zero is the only acceptable answer. A referential integrity test should assert exactly that.</p>
+  </details>
+</article>
+<article class="exercise problem" data-problem data-diff="medium" id="p2-7">
+  <div class="exercise-head"><span class="badge badge--warn">Medium</span><h4>Task 2.7 — Two versions per protocol</h4><span class="small muted">Week 2</span></div>
+  <p class="task"><span class="task-label">Your task</span>Write a query that returns the protocol count, the protocols with two versions, and the largest version count.</p>
+  <p class="small muted">Check your result: <strong>1 row</strong>, columns <code>protocols</code>, <code>with_two_versions</code>, <code>max_versions</code>.</p>
+  <details class="hint"><summary>Hint</summary><p>Count versions per protocol first in a subquery, then aggregate that result.</p></details>
+  <details class="solution"><summary>Show solution</summary>
+    <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT count(*) AS protocols,
+       sum(CASE WHEN versions = 2 THEN 1 ELSE 0 END) AS with_two_versions,
+       max(versions) AS max_versions
+FROM (
+    SELECT protocol_id, count(*) AS versions
+    FROM wh.dim_protocol_scd2
+    GROUP BY 1
+) per_protocol;</code></pre></div>
+    <p class="small">Output (1 row): <code>29 · 29 · 2</code></p>
+    <p class="small muted">Every protocol has the 2025 settings and the 2026 release. That is 2 rows per protocol, 58 in total.</p>
+  </details>
+</article>
+<article class="exercise problem" data-problem data-diff="medium" id="p2-8">
+  <div class="exercise-head"><span class="badge badge--warn">Medium</span><h4>Task 2.8 — Orphans in the late feed</h4><span class="small muted">Week 2</span></div>
+  <p class="task"><span class="task-label">Your task</span>Write a query that counts feed rows whose <code>scanner_id</code> is not in <code>raw.scanners</code>.</p>
+  <p class="small muted">Check your result: <strong>1 row</strong>, columns <code>feed_rows</code>, <code>bad_scanner</code>.</p>
+  <details class="hint"><summary>Hint</summary><p><code>LEFT JOIN</code> to the scanner list and count the misses. A NULL scanner id also counts as a miss, so say why in your answer.</p></details>
+  <details class="solution"><summary>Show solution</summary>
+    <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT count(*) AS feed_rows,
+       sum(CASE WHEN s.scanner_id IS NULL THEN 1 ELSE 0 END) AS bad_scanner
+FROM raw.exams_incremental i
+LEFT JOIN raw.scanners s ON s.scanner_id = i.scanner_id;</code></pre></div>
+    <p class="small">Output (1 row): <code>465 · 0</code></p>
+    <p class="small muted">Unassigned exams are a scheduling fact, not always an error. Decide the rule before you write the test.</p>
+  </details>
+</article>
+<article class="exercise problem" data-problem data-diff="hard" id="p2-9">
+  <div class="exercise-head"><span class="badge badge--danger">Hard</span><h4>Task 2.9 — Which scanner loses reports?</h4><span class="small muted">Week 2</span></div>
+  <p class="task"><span class="task-label">Your task</span>Write a query that shows completed exams, missing reports and missing percentage per scanner, only above 1.5%.</p>
+  <p class="small muted">Check your result: <strong>4 rows</strong>, columns <code>scanner_label</code>, <code>completed_exams</code>, <code>missing_reports</code>, <code>missing_pct</code>.</p>
+  <details class="hint"><summary>Hint</summary><p>Filter to completed exams, <code>GROUP BY</code> the label, then repeat the CASE expression in <code>HAVING</code>.</p></details>
+  <details class="solution"><summary>Show solution</summary>
+    <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT sc.scanner_label,
+       count(*) AS completed_exams,
+       sum(CASE WHEN f.tat_minutes IS NULL THEN 1 ELSE 0 END) AS missing_reports,
+       round(100.0 * sum(CASE WHEN f.tat_minutes IS NULL THEN 1 ELSE 0 END) / count(*), 1) AS missing_pct
+FROM wh.fact_exam f
+JOIN wh.dim_scanner sc ON sc.scanner_key = f.scanner_key
+WHERE f.is_completed = 1
+GROUP BY 1
+HAVING 100.0 * sum(CASE WHEN f.tat_minutes IS NULL THEN 1 ELSE 0 END) / count(*) &gt; 1.5
+ORDER BY missing_pct DESC;</code></pre></div>
+    <p class="small">Output (4 rows): <code>MR-108 Siemens MAGNETOM Vida (3.0T) · 752 · 15 · 2; MR-102 GE SIGNA Premier (3.0T) · 1786 · 28 · 1.6; MR-104 Philips Ingenia Ambition (1.5T) · 1240 · 20 · 1.6; MR-106 Siemens MAGNETOM Sola (1.5T) · 1247 · 19 · 1.5</code></p>
+    <p class="small muted">You cannot use the alias <code>missing_pct</code> in <code>HAVING</code>. Repeat the expression, or wrap the query in a CTE and filter outside.</p>
+  </details>
+</article>
+<article class="exercise problem" data-problem data-diff="hard" id="p2-10">
+  <div class="exercise-head"><span class="badge badge--danger">Hard</span><h4>Task 2.10 — Prove which duplicate you kept</h4><span class="small muted">Week 2</span></div>
+  <p class="task"><span class="task-label">Your task</span>Write a query that returns the accessions with two feed rows, their oldest and newest ingest time, and the gap in minutes. Largest gap first, top three.</p>
+  <p class="small muted">Check your result: <strong>3 rows</strong>, columns <code>accession</code>, <code>rows_in_feed</code>, <code>oldest_ingest</code>, <code>newest_ingest</code>, <code>gap_minutes</code>.</p>
+  <details class="hint"><summary>Hint</summary><p><code>ingested_at</code> is text. Cast it before <code>min</code>, <code>max</code> and <code>date_diff</code>.</p></details>
+  <details class="solution"><summary>Show solution</summary>
+    <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT accession,
+       count(*) AS rows_in_feed,
+       min(CAST(ingested_at AS TIMESTAMP)) AS oldest_ingest,
+       max(CAST(ingested_at AS TIMESTAMP)) AS newest_ingest,
+       date_diff(&#x27;minute&#x27;, min(CAST(ingested_at AS TIMESTAMP)), max(CAST(ingested_at AS TIMESTAMP))) AS gap_minutes
+FROM raw.exams
+GROUP BY 1
+HAVING count(*) &gt; 1
+ORDER BY gap_minutes DESC
+LIMIT 3;</code></pre></div>
+    <p class="small">Output (3 rows): <code>ACC60500072 · 2 · 2025-01-02 02:00:00 · 2026-07-01 03:00:00 · 784860; ACC60500110 · 2 · 2025-01-02 02:00:00 · 2026-07-01 03:00:00 · 784860; ACC60500309 · 2 · 2025-01-02 02:00:00 · 2026-07-01 03:00:00 · 784860</code></p>
+    <p class="small muted">Your deduplication keeps <code>ORDER BY ingested_at DESC</code>, so the newest row wins. This query shows the choices that were made.</p>
+  </details>
+</article>
+</section>
+<section id="week-3">
+<h2>Week 3 · Advanced SQL for imaging analytics</h2>
+<p>Operations questions that a simple <code>GROUP BY</code> cannot answer.</p>
+<p class="small muted">Topics: Windows, gaps and islands, percentiles, cohorts, text and JSON · 10 tasks · 2 hard · write the query, then check the solution</p>
+<article class="exercise problem" data-problem data-diff="easy" id="p3-1">
+  <div class="exercise-head"><span class="badge badge--ok">Easy</span><h4>Task 3.1 — Rank the body parts</h4><span class="small muted">Week 3</span></div>
+  <p class="task"><span class="task-label">Your task</span>Write a query that shows each body part, its exam count and its volume rank.</p>
+  <p class="small muted">Check your result: <strong>7 rows</strong>, columns <code>body_part</code>, <code>exams</code>, <code>body_rank</code>.</p>
+  <details class="hint"><summary>Hint</summary><p>A window function can see the aggregate: <code>rank() OVER (ORDER BY count(*) DESC)</code>.</p></details>
+  <details class="solution"><summary>Show solution</summary>
+    <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT body_part,
+       count(*) AS exams,
+       rank() OVER (ORDER BY count(*) DESC) AS body_rank
+FROM wh.fact_exam
+GROUP BY 1
+ORDER BY body_rank;</code></pre></div>
+    <p class="small">Output (7 rows): <code>Body · 2877 · 1; Spine · 1818 · 2; Brain · 1747 · 3; Musculoskeletal · 1719 · 4; Vascular · 1136 · 5; Cardiac · 1117 · 6</code> … and 1 more.</p>
+    <p class="small muted"><code>RANK()</code> leaves a gap after a tie. <code>DENSE_RANK()</code> does not. Pick on purpose.</p>
+  </details>
+</article>
+<article class="exercise problem" data-problem data-diff="easy" id="p3-2">
+  <div class="exercise-head"><span class="badge badge--ok">Easy</span><h4>Task 3.2 — Running total of exams</h4><span class="small muted">Week 3</span></div>
+  <p class="task"><span class="task-label">Your task</span>Write a query that returns month, exams and the cumulative exam count, in month order.</p>
+  <p class="small muted">Check your result: <strong>18 rows</strong>, columns <code>month_key</code>, <code>exams</code>, <code>running_exams</code>.</p>
+  <details class="hint"><summary>Hint</summary><p><code>sum(exams) OVER (ORDER BY month_key)</code> adds the rows above, in order.</p></details>
+  <details class="solution"><summary>Show solution</summary>
+    <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>WITH monthly AS (
+    SELECT strftime(scheduled_at, &#x27;%Y-%m&#x27;) AS month_key, count(*) AS exams
+    FROM wh.fact_exam
+    GROUP BY 1
+)
+SELECT month_key,
+       exams,
+       sum(exams) OVER (ORDER BY month_key) AS running_exams
+FROM monthly
+ORDER BY month_key;</code></pre></div>
+    <p class="small">Output (18 rows): <code>2025-01 · 649 · 649; 2025-02 · 564 · 1213; 2025-03 · 594 · 1807; 2025-04 · 626 · 2433; 2025-05 · 627 · 3060; 2025-06 · 591 · 3651</code> … and 12 more.</p>
+    <p class="small muted">A running total needs a deterministic order. Without <code>ORDER BY</code> in the window it sums the whole set on every row.</p>
+  </details>
+</article>
+<article class="exercise problem" data-problem data-diff="easy" id="p3-3">
+  <div class="exercise-head"><span class="badge badge--ok">Easy</span><h4>Task 3.3 — Turnaround bands</h4><span class="small muted">Week 3</span></div>
+  <p class="task"><span class="task-label">Your task</span>Write a query that buckets completed exams into turnaround bands and counts each band, in band order.</p>
+  <p class="small muted">Check your result: <strong>5 rows</strong>, columns <code>tat_band</code>, <code>exams</code>.</p>
+  <details class="hint"><summary>Hint</summary><p>A <code>CASE</code> checked top to bottom. The NULL check must come first, or it falls into <code>ELSE</code>.</p></details>
+  <details class="solution"><summary>Show solution</summary>
+    <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT CASE
+           WHEN tat_minutes IS NULL THEN &#x27;5 · no report&#x27;
+           WHEN tat_minutes &lt;= 60 THEN &#x27;1 · 60 min or less&#x27;
+           WHEN tat_minutes &lt;= 180 THEN &#x27;2 · 61-180 min&#x27;
+           WHEN tat_minutes &lt;= 360 THEN &#x27;3 · 181-360 min&#x27;
+           ELSE &#x27;4 · over 360 min&#x27;
+       END AS tat_band,
+       count(*) AS exams
+FROM wh.fact_exam
+WHERE is_completed = 1
+GROUP BY 1
+ORDER BY 1;</code></pre></div>
+    <p class="small">Output (5 rows): <code>1 · 60 min or less · 1630; 2 · 61-180 min · 5218; 3 · 181-360 min · 3384; 4 · over 360 min · 193; 5 · no report · 153</code></p>
+    <p class="small muted">Bands are a report, not a rule. Keep the cut points in one place so the next report does not use different ones.</p>
+  </details>
+</article>
+<article class="exercise problem" data-problem data-diff="easy" id="p3-4">
+  <div class="exercise-head"><span class="badge badge--ok">Easy</span><h4>Task 3.4 — Names that start with MRI</h4><span class="small muted">Week 3</span></div>
+  <p class="task"><span class="task-label">Your task</span>Write a query that returns the protocol count, how many names start with <code>MRI </code>, and how many do not.</p>
+  <p class="small muted">Check your result: <strong>1 row</strong>, columns <code>protocols</code>, <code>mri_prefixed</code>, <code>other_names</code>.</p>
+  <details class="hint"><summary>Hint</summary><p><code>LIKE 'MRI %'</code> with a space. Use <code>count(*) FILTER (WHERE ...)</code> for the second count.</p></details>
+  <details class="solution"><summary>Show solution</summary>
+    <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT count(*) AS protocols,
+       count(*) FILTER (WHERE protocol_name LIKE &#x27;MRI %&#x27;) AS mri_prefixed,
+       count(*) FILTER (WHERE protocol_name NOT LIKE &#x27;MRI %&#x27;) AS other_names
+FROM wh.dim_protocol;</code></pre></div>
+    <p class="small">Output (1 row): <code>29 · 26 · 3</code></p>
+    <p class="small muted">The space matters: <code>'MRI%'</code> also matches <code>MRCP</code>. Measure a pattern before you clean it.</p>
+  </details>
+</article>
+<article class="exercise problem" data-problem data-diff="medium" id="p3-5">
+  <div class="exercise-head"><span class="badge badge--warn">Medium</span><h4>Task 3.5 — Top two protocols per body part</h4><span class="small muted">Week 3</span></div>
+  <p class="task"><span class="task-label">Your task</span>Write a query that returns the two busiest protocols for each body part.</p>
+  <p class="small muted">Check your result: <strong>13 rows</strong>, columns <code>body_part</code>, <code>protocol_name</code>, <code>exams</code>.</p>
+  <details class="hint"><summary>Hint</summary><p>Count exams per body part and protocol, rank inside each body part, then keep <code>rn &lt;= 2</code>.</p></details>
+  <details class="solution"><summary>Show solution</summary>
+    <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>WITH counts AS (
+    SELECT p.body_part, p.protocol_name, count(*) AS exams
+    FROM wh.fact_exam f
+    JOIN wh.dim_protocol p ON p.protocol_key = f.protocol_key
+    GROUP BY 1, 2
+), ranked AS (
+    SELECT body_part, protocol_name, exams,
+           row_number() OVER (PARTITION BY body_part ORDER BY exams DESC, protocol_name) AS rn
+    FROM counts
+)
+SELECT body_part, protocol_name, exams
+FROM ranked
+WHERE rn &lt;= 2
+ORDER BY body_part, exams DESC;</code></pre></div>
+    <p class="small">Output (13 rows): <code>Body · MRCP · 604; Body · MRI Abdomen WO/W Contrast · 596; Brain · MRI Pituitary WO/W Contrast · 614; Brain · MRI Brain W Contrast · 569; Breast · MRI Breast WO/W Contrast · 586; Cardiac · MRI Cardiac Function · 594</code> … and 7 more.</p>
+    <p class="small muted">Add <code>protocol_name</code> as a tie-breaker, or the same query can return different rows tomorrow.</p>
+  </details>
+</article>
+<article class="exercise problem" data-problem data-diff="medium" id="p3-6">
+  <div class="exercise-head"><span class="badge badge--warn">Medium</span><h4>Task 3.6 — Biggest drop in volume</h4><span class="small muted">Week 3</span></div>
+  <p class="task"><span class="task-label">Your task</span>Write a query that returns the three largest month-over-month drops in exam volume.</p>
+  <p class="small muted">Check your result: <strong>3 rows</strong>, columns <code>month_key</code>, <code>exams</code>, <code>change</code>.</p>
+  <details class="hint"><summary>Hint</summary><p><code>lag(exams) OVER (ORDER BY month_key)</code> gives the previous month. Subtract it, then sort ascending.</p></details>
+  <details class="solution"><summary>Show solution</summary>
+    <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>WITH monthly AS (
+    SELECT strftime(scheduled_at, &#x27;%Y-%m&#x27;) AS month_key, count(*) AS exams
+    FROM wh.fact_exam
+    GROUP BY 1
+), deltas AS (
+    SELECT month_key,
+           exams,
+           exams - lag(exams) OVER (ORDER BY month_key) AS change
+    FROM monthly
+)
+SELECT month_key, exams, change
+FROM deltas
+ORDER BY change ASC NULLS LAST
+LIMIT 3;</code></pre></div>
+    <p class="small">Output (3 rows): <code>2025-11 · 563 · -85; 2025-02 · 564 · -85; 2025-08 · 587 · -61</code></p>
+    <p class="small muted">The first month has no previous month, so its change is NULL. <code>NULLS LAST</code> keeps it out of the league table.</p>
+  </details>
+</article>
+<article class="exercise problem" data-problem data-diff="medium" id="p3-7">
+  <div class="exercise-head"><span class="badge badge--warn">Medium</span><h4>Task 3.7 — 1.5T versus 3.0T scan time</h4><span class="small muted">Week 3</span></div>
+  <p class="task"><span class="task-label">Your task</span>Write a query that compares 1.5T and 3.0T rooms: exam count, median and 90th percentile scan minutes.</p>
+  <p class="small muted">Check your result: <strong>2 rows</strong>, columns <code>field_strength_t</code>, <code>exams</code>, <code>p50_scan_minutes</code>, <code>p90_scan_minutes</code>.</p>
+  <details class="hint"><summary>Hint</summary><p>Two <code>quantile_cont</code> calls, both over <code>scan_minutes</code>, grouped by field strength.</p></details>
+  <details class="solution"><summary>Show solution</summary>
+    <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT sc.field_strength_t,
+       count(*) AS exams,
+       round(quantile_cont(f.scan_minutes, 0.5), 1) AS p50_scan_minutes,
+       round(quantile_cont(f.scan_minutes, 0.9), 1) AS p90_scan_minutes
+FROM wh.fact_exam f
+JOIN wh.dim_scanner sc ON sc.scanner_key = f.scanner_key
+WHERE f.is_completed = 1
+GROUP BY 1
+ORDER BY 1;</code></pre></div>
+    <p class="small">Output (2 rows): <code>1.5 · 4365 · 54 · 75; 3.0 · 6174 · 51 · 71</code></p>
+    <p class="small muted">Two rows is a weak comparison. Break it down by body part before you claim a field strength is slower.</p>
+  </details>
+</article>
+<article class="exercise problem" data-problem data-diff="medium" id="p3-8">
+  <div class="exercise-head"><span class="badge badge--warn">Medium</span><h4>Task 3.8 — How many patients come back?</h4><span class="small muted">Week 3</span></div>
+  <p class="task"><span class="task-label">Your task</span>Write a query that returns patient count, repeat patients and the repeat share as a percentage.</p>
+  <p class="small muted">Check your result: <strong>1 row</strong>, columns <code>patients</code>, <code>repeat_patients</code>, <code>repeat_pct</code>.</p>
+  <details class="hint"><summary>Hint</summary><p>Count exams per patient first, then aggregate. Use <code>count(*)</code> over the whole result for the denominator.</p></details>
+  <details class="solution"><summary>Show solution</summary>
+    <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>WITH per_patient AS (
+    SELECT patient_id, count(*) AS exams
+    FROM staging.stg_exams_dedup
+    GROUP BY 1
+)
+SELECT count(*) AS patients,
+       sum(CASE WHEN exams &gt; 1 THEN 1 ELSE 0 END) AS repeat_patients,
+       round(100.0 * sum(CASE WHEN exams &gt; 1 THEN 1 ELSE 0 END) / count(*), 1) AS repeat_pct
+FROM per_patient;</code></pre></div>
+    <p class="small">Output (1 row): <code>1855 · 1110 · 59.8</code></p>
+    <p class="small muted">Repeat share is the number a service line cares about. It also explains why a cohort analysis is possible at all.</p>
+  </details>
+</article>
+<article class="exercise problem" data-problem data-diff="hard" id="p3-9">
+  <div class="exercise-head"><span class="badge badge--danger">Hard</span><h4>Task 3.9 — Which protocols make up 80% of the work?</h4><span class="small muted">Week 3</span></div>
+  <p class="task"><span class="task-label">Your task</span>Write a query that returns the smallest number of protocols that reach 80% of all exams, and the cumulative share at that point.</p>
+  <p class="small muted">Check your result: <strong>1 row</strong>, columns <code>protocols_needed</code>, <code>last_protocol</code>, <code>cumulative_pct</code>.</p>
+  <details class="hint"><summary>Hint</summary><p>Sort by exams, add a running total with a window, divide by the total with a second window over the empty frame, then keep the first row that crosses 80%.</p></details>
+  <details class="solution"><summary>Show solution</summary>
+    <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>WITH counts AS (
+    SELECT p.protocol_name, count(*) AS exams
+    FROM wh.fact_exam f
+    JOIN wh.dim_protocol p ON p.protocol_key = f.protocol_key
+    GROUP BY 1
+), shares AS (
+    SELECT protocol_name,
+           exams,
+           sum(exams) OVER (ORDER BY exams DESC, protocol_name) AS running_exams,
+           sum(exams) OVER () AS total_exams
+    FROM counts
+), ranked AS (
+    SELECT protocol_name,
+           row_number() OVER (ORDER BY exams DESC, protocol_name) AS rn,
+           1.0 * running_exams / total_exams AS cumulative_share
+    FROM shares
+)
+SELECT rn AS protocols_needed,
+       protocol_name AS last_protocol,
+       round(100 * cumulative_share, 1) AS cumulative_pct
+FROM ranked
+WHERE cumulative_share &gt;= 0.8
+ORDER BY rn
+LIMIT 1;</code></pre></div>
+    <p class="small">Output (1 row): <code>15 · MRI Pelvis WO/W Contrast · 80.4</code></p>
+    <p class="small muted"><code>sum(exams) OVER ()</code> is a grand total, not a running one: no <code>ORDER BY</code> inside the window. This is the Pareto check every service line should run.</p>
+  </details>
+</article>
+<article class="exercise problem" data-problem data-diff="hard" id="p3-10">
+  <div class="exercise-head"><span class="badge badge--danger">Hard</span><h4>Task 3.10 — Longest quiet gap per scanner</h4><span class="small muted">Week 3</span></div>
+  <p class="task"><span class="task-label">Your task</span>Write a query that returns the three largest gaps in days between completed exams on each scanner.</p>
+  <p class="small muted">Check your result: <strong>3 rows</strong>, columns <code>scanner_label</code>, <code>longest_gap_days</code>.</p>
+  <details class="hint"><summary>Hint</summary><p><code>lag()</code> the exam date per scanner. The difference to the current date is the gap. Ignore the first row.</p></details>
+  <details class="solution"><summary>Show solution</summary>
+    <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>WITH per_scanner AS (
+    SELECT sc.scanner_label,
+           CAST(f.scheduled_at AS DATE) AS exam_date,
+           lag(CAST(f.scheduled_at AS DATE)) OVER (
+               PARTITION BY sc.scanner_label ORDER BY f.scheduled_at
+           ) AS previous_date
+    FROM wh.fact_exam f
+    JOIN wh.dim_scanner sc ON sc.scanner_key = f.scanner_key
+    WHERE f.is_completed = 1
+), gaps AS (
+    SELECT scanner_label,
+           max(CAST(exam_date - previous_date AS INTEGER)) AS longest_gap_days
+    FROM per_scanner
+    WHERE previous_date IS NOT NULL
+    GROUP BY 1
+)
+SELECT scanner_label, longest_gap_days
+FROM gaps
+ORDER BY longest_gap_days DESC
+LIMIT 3;</code></pre></div>
+    <p class="small">Output (3 rows): <code>MR-108 Siemens MAGNETOM Vida (3.0T) · 6; MR-107 Canon Vantage Elan (1.5T) · 5; MR-104 Philips Ingenia Ambition (1.5T) · 4</code></p>
+    <p class="small muted">A long gap next to a downtime event is a story. Join <code>staging.stg_events</code> to check it.</p>
+  </details>
+</article>
+</section>
+<section id="week-4">
+<h2>Week 4 · Pipelines, performance, capstone</h2>
+<p>The questions a hiring manager asks about a pipeline you claim to own.</p>
+<p class="small muted">Topics: Marts, capacity, backfills, orchestration, idempotency · 10 tasks · 2 hard · write the query, then check the solution</p>
+<article class="exercise problem" data-problem data-diff="easy" id="p4-1">
+  <div class="exercise-head"><span class="badge badge--ok">Easy</span><h4>Task 4.1 — Count the marts</h4><span class="small muted">Week 4</span></div>
+  <p class="task"><span class="task-label">Your task</span>Write a query that returns each mart table with its row count, in one result.</p>
+  <p class="small muted">Check your result: <strong>5 rows</strong>, columns <code>mart</code>, <code>rows</code>.</p>
+  <details class="hint"><summary>Hint</summary><p>Five tables, five <code>SELECT</code> branches, joined with <code>UNION ALL</code>.</p></details>
+  <details class="solution"><summary>Show solution</summary>
+    <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT &#x27;scanner_utilization_monthly&#x27; AS mart, count(*) AS rows FROM marts.scanner_utilization_monthly
+UNION ALL SELECT &#x27;report_tat_monthly&#x27;, count(*) FROM marts.report_tat_monthly
+UNION ALL SELECT &#x27;protocol_performance&#x27;, count(*) FROM marts.protocol_performance
+UNION ALL SELECT &#x27;patient_access&#x27;, count(*) FROM marts.patient_access
+UNION ALL SELECT &#x27;exam_wide&#x27;, count(*) FROM marts.exam_wide;</code></pre></div>
+    <p class="small">Output (5 rows): <code>scanner_utilization_monthly · 144; report_tat_monthly · 361; protocol_performance · 19; patient_access · 68; exam_wide · 11000</code></p>
+    <p class="small muted">A row count per mart is the cheapest smoke test after a build. Zero rows is a failed run, not an empty month.</p>
+  </details>
+</article>
+<article class="exercise problem" data-problem data-diff="easy" id="p4-2">
+  <div class="exercise-head"><span class="badge badge--ok">Easy</span><h4>Task 4.2 — Weakest room in March 2026</h4><span class="small muted">Week 4</span></div>
+  <p class="task"><span class="task-label">Your task</span>Write a query that returns the three scanners with the lowest utilisation in March 2026.</p>
+  <p class="small muted">Check your result: <strong>3 rows</strong>, columns <code>scanner_label</code>, <code>exams</code>, <code>utilization_pct</code>.</p>
+  <details class="hint"><summary>Hint</summary><p>Filter the month with a plain string, then sort by the percentage.</p></details>
+  <details class="solution"><summary>Show solution</summary>
+    <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT scanner_label, exams, utilization_pct
+FROM marts.scanner_utilization_monthly
+WHERE year_month = &#x27;2026-03&#x27;
+ORDER BY utilization_pct
+LIMIT 3;</code></pre></div>
+    <p class="small">Output (3 rows): <code>MR-108 Siemens MAGNETOM Vida (3.0T) · 49 · 18.9; MR-107 Canon Vantage Elan (1.5T) · 49 · 19.2; MR-103 Siemens MAGNETOM Altea (1.5T) · 50 · 19.5</code></p>
+    <p class="small muted">Low utilisation with high downtime is a maintenance story. Low utilisation with no downtime is a booking story. Check both columns.</p>
+  </details>
+</article>
+<article class="exercise problem" data-problem data-diff="easy" id="p4-3">
+  <div class="exercise-head"><span class="badge badge--ok">Easy</span><h4>Task 4.3 — Scan minutes by month in 2026</h4><span class="small muted">Week 4</span></div>
+  <p class="task"><span class="task-label">Your task</span>Write a query that returns month, total scan minutes and exam count for completed exams from 2026 on.</p>
+  <p class="small muted">Check your result: <strong>6 rows</strong>, columns <code>month_key</code>, <code>scan_minutes</code>, <code>exams</code>.</p>
+  <details class="hint"><summary>Hint</summary><p><code>sum(scan_minutes)</code> and <code>count(*)</code> in the same <code>SELECT</code>, filtered by a date literal.</p></details>
+  <details class="solution"><summary>Show solution</summary>
+    <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT strftime(scheduled_at, &#x27;%Y-%m&#x27;) AS month_key,
+       sum(scan_minutes) AS scan_minutes,
+       count(*) AS exams
+FROM wh.fact_exam
+WHERE is_completed = 1
+  AND scheduled_at &gt;= DATE &#x27;2026-01-01&#x27;
+GROUP BY 1
+ORDER BY 1;</code></pre></div>
+    <p class="small">Output (6 rows): <code>2026-01 · 31276 · 597; 2026-02 · 29122 · 554; 2026-03 · 31489 · 600; 2026-04 · 31591 · 599; 2026-05 · 29556 · 558; 2026-06 · 31679 · 589</code></p>
+    <p class="small muted">Minutes are the unit of capacity. Exams are the unit of billing. Keep both in a report so nobody has to ask.</p>
+  </details>
+</article>
+<article class="exercise problem" data-problem data-diff="easy" id="p4-4">
+  <div class="exercise-head"><span class="badge badge--ok">Easy</span><h4>Task 4.4 — How wide is the wide mart?</h4><span class="small muted">Week 4</span></div>
+  <p class="task"><span class="task-label">Your task</span>Write a query that counts the columns of <code>marts.exam_wide</code> from the catalog.</p>
+  <p class="small muted">Check your result: <strong>1 row</strong>, columns <code>columns_in_exam_wide</code>.</p>
+  <details class="hint"><summary>Hint</summary><p><code>information_schema.columns</code> lists every column of every table.</p></details>
+  <details class="solution"><summary>Show solution</summary>
+    <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT count(*) AS columns_in_exam_wide
+FROM information_schema.columns
+WHERE table_schema = &#x27;marts&#x27;
+  AND table_name = &#x27;exam_wide&#x27;;</code></pre></div>
+    <p class="small">Answer: <strong>25</strong>.</p>
+    <p class="small muted">The catalog is the source of truth. A view can be wider than the script that made it, after one careless <code>SELECT *</code>.</p>
+  </details>
+</article>
+<article class="exercise problem" data-problem data-diff="medium" id="p4-5">
+  <div class="exercise-head"><span class="badge badge--warn">Medium</span><h4>Task 4.5 — Capacity minus downtime</h4><span class="small muted">Week 4</span></div>
+  <p class="task"><span class="task-label">Your task</span>Write a query that returns capacity, downtime, available minutes and availability percentage for June 2025. Lowest availability first.</p>
+  <p class="small muted">Check your result: <strong>3 rows</strong>, columns <code>scanner_label</code>, <code>capacity_minutes</code>, <code>downtime_minutes</code>, <code>available_minutes</code>, <code>availability_pct</code>.</p>
+  <details class="hint"><summary>Hint</summary><p><code>capacity_minutes - downtime_minutes</code> is available time. Divide by capacity, not by available time.</p></details>
+  <details class="solution"><summary>Show solution</summary>
+    <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT scanner_label,
+       capacity_minutes,
+       downtime_minutes,
+       capacity_minutes - downtime_minutes AS available_minutes,
+       round(100.0 * (capacity_minutes - downtime_minutes) / capacity_minutes, 1) AS availability_pct
+FROM marts.scanner_utilization_monthly
+WHERE year_month = &#x27;2025-06&#x27;
+ORDER BY availability_pct
+LIMIT 3;</code></pre></div>
+    <p class="small">Output (3 rows): <code>MR-103 Siemens MAGNETOM Altea (1.5T) · 12600 · 731 · 11869 · 94.2; MR-101 Siemens MAGNETOM Vida (3.0T) · 12600 · 657 · 11943 · 94.8; MR-108 Siemens MAGNETOM Vida (3.0T) · 12600 · 547 · 12053 · 95.7</code></p>
+    <p class="small muted">Availability is the ceiling. Utilisation can never be higher than it, so always report the two together.</p>
+  </details>
+</article>
+<article class="exercise problem" data-problem data-diff="medium" id="p4-6">
+  <div class="exercise-head"><span class="badge badge--warn">Medium</span><h4>Task 4.6 — Months above half capacity</h4><span class="small muted">Week 4</span></div>
+  <p class="task"><span class="task-label">Your task</span>Write a query that lists the months where at least one scanner ran above 50% utilisation, with the scanner count and the best percentage.</p>
+  <p class="small muted">Check your result: <strong>1 row</strong>, columns <code>year_month</code>, <code>scanner_months</code>, <code>best_pct</code>.</p>
+  <details class="hint"><summary>Hint</summary><p>Filter rows in <code>WHERE</code>, then group by month. Use <code>max()</code> for the best.</p></details>
+  <details class="solution"><summary>Show solution</summary>
+    <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT year_month,
+       count(*) AS scanner_months,
+       round(max(utilization_pct), 1) AS best_pct
+FROM marts.scanner_utilization_monthly
+WHERE utilization_pct &gt; 50
+GROUP BY 1
+ORDER BY 1;</code></pre></div>
+    <p class="small">Output (1 row): <code>2026-03 · 1 · 53.5</code></p>
+    <p class="small muted">A single busy room is not a busy site. Compare <code>count(*)</code> with the fleet size before you call a month full.</p>
+  </details>
+</article>
+<article class="exercise problem" data-problem data-diff="medium" id="p4-7">
+  <div class="exercise-head"><span class="badge badge--warn">Medium</span><h4>Task 4.7 — Late feed, already loaded?</h4><span class="small muted">Week 4</span></div>
+  <p class="task"><span class="task-label">Your task</span>Write a query that returns feed rows, rows already in the fact table, and new rows.</p>
+  <p class="small muted">Check your result: <strong>1 row</strong>, columns <code>feed_rows</code>, <code>already_in_fact</code>, <code>new_rows</code>.</p>
+  <details class="hint"><summary>Hint</summary><p><code>count(f.exam_id)</code> counts matches, because <code>count(*)</code> would count the NULL side of the join too.</p></details>
+  <details class="solution"><summary>Show solution</summary>
+    <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT count(*) AS feed_rows,
+       count(f.exam_id) AS already_in_fact,
+       count(*) - count(f.exam_id) AS new_rows
+FROM raw.exams_incremental i
+LEFT JOIN wh.fact_exam f ON f.exam_id = i.exam_id;</code></pre></div>
+    <p class="small">Output (1 row): <code>465 · 452 · 13</code></p>
+    <p class="small muted">This is the pre-flight check before an incremental load. If <code>new_rows</code> is zero, the upsert is a no-op and that is fine.</p>
+  </details>
+</article>
+<article class="exercise problem" data-problem data-diff="medium" id="p4-8">
+  <div class="exercise-head"><span class="badge badge--warn">Medium</span><h4>Task 4.8 — Four-week moving average</h4><span class="small muted">Week 4</span></div>
+  <p class="task"><span class="task-label">Your task</span>Write a query that returns weekly completed exams and a four-week moving average, newest five weeks.</p>
+  <p class="small muted">Check your result: <strong>5 rows</strong>, columns <code>week_start</code>, <code>exams</code>, <code>ma_4_weeks</code>.</p>
+  <details class="hint"><summary>Hint</summary><p><code>avg(exams) OVER (ORDER BY week_start ROWS BETWEEN 3 PRECEDING AND CURRENT ROW)</code>. Sort the output descending after the window is computed.</p></details>
+  <details class="solution"><summary>Show solution</summary>
+    <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>WITH weekly AS (
+    SELECT date_trunc(&#x27;week&#x27;, scheduled_at) AS week_start,
+           count(*) AS exams
+    FROM wh.fact_exam
+    WHERE is_completed = 1
+    GROUP BY 1
+)
+SELECT week_start,
+       exams,
+       round(avg(exams) OVER (
+           ORDER BY week_start
+           ROWS BETWEEN 3 PRECEDING AND CURRENT ROW
+       ), 1) AS ma_4_weeks
+FROM weekly
+ORDER BY week_start DESC
+LIMIT 5;</code></pre></div>
+    <p class="small">Output (5 rows): <code>2026-06-29 00:00:00 · 54 · 113; 2026-06-22 00:00:00 · 132 · 133.8; 2026-06-15 00:00:00 · 134 · 134; 2026-06-08 00:00:00 · 132 · 132; 2026-06-01 00:00:00 · 137 · 132.8</code></p>
+    <p class="small muted">The first three weeks have a shorter window, so their average is not comparable. Say so when you chart it.</p>
+  </details>
+</article>
+<article class="exercise problem" data-problem data-diff="hard" id="p4-9">
+  <div class="exercise-head"><span class="badge badge--danger">Hard</span><h4>Task 4.9 — Backfill the late feed</h4><span class="small muted">Week 4</span></div>
+  <p class="task"><span class="task-label">Your task</span>Write a query that shows monthly fact volume from 2026 on, the late feed rows and the total after the backfill.</p>
+  <p class="small muted">Check your result: <strong>6 rows</strong>, columns <code>month_key</code>, <code>before_backfill</code>, <code>late_rows</code>, <code>after_backfill</code>.</p>
+  <details class="hint"><summary>Hint</summary><p>Two CTEs: one grouped feed of genuinely new rows, one grouped fact. <code>LEFT JOIN</code> them and add with <code>coalesce</code>.</p></details>
+  <details class="solution"><summary>Show solution</summary>
+    <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>WITH late AS (
+    SELECT strftime(scheduled_at, &#x27;%Y-%m&#x27;) AS month_key, count(*) AS exams
+    FROM raw.exams_incremental i
+    WHERE NOT EXISTS (
+        SELECT 1 FROM wh.fact_exam f WHERE f.exam_id = i.exam_id
+    )
+    GROUP BY 1
+), current_month AS (
+    SELECT strftime(scheduled_at, &#x27;%Y-%m&#x27;) AS month_key, count(*) AS exams
+    FROM wh.fact_exam
+    GROUP BY 1
+)
+SELECT c.month_key,
+       c.exams AS before_backfill,
+       coalesce(l.exams, 0) AS late_rows,
+       c.exams + coalesce(l.exams, 0) AS after_backfill
+FROM current_month c
+LEFT JOIN late l USING (month_key)
+WHERE c.month_key &gt;= &#x27;2026-01&#x27;
+ORDER BY c.month_key;</code></pre></div>
+    <p class="small">Output (6 rows): <code>2026-01 · 620 · 0 · 620; 2026-02 · 572 · 0 · 572; 2026-03 · 621 · 0 · 621; 2026-04 · 622 · 0 · 622; 2026-05 · 585 · 0 · 585; 2026-06 · 613 · 13 · 626</code></p>
+    <p class="small muted">The <code>NOT EXISTS</code> guard is what makes a backfill safe to run twice. Without it, a second run duplicates the month.</p>
+  </details>
+</article>
+<article class="exercise problem" data-problem data-diff="hard" id="p4-10">
+  <div class="exercise-head"><span class="badge badge--danger">Hard</span><h4>Task 4.10 — Worst month against the best month</h4><span class="small muted">Week 4</span></div>
+  <p class="task"><span class="task-label">Your task</span>Write a query that shows each scanner's worst month, its worst and best utilisation, and the gap in points. Largest gap first, top five.</p>
+  <p class="small muted">Check your result: <strong>5 rows</strong>, columns <code>scanner_label</code>, <code>worst_month</code>, <code>worst_pct</code>, <code>best_pct</code>, <code>gap_points</code>.</p>
+  <details class="hint"><summary>Hint</summary><p><code>row_number()</code> finds the worst month. <code>max(...) OVER (PARTITION BY ...)</code> puts the best in the same row.</p></details>
+  <details class="solution"><summary>Show solution</summary>
+    <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>WITH ranked AS (
+    SELECT scanner_label,
+           year_month,
+           utilization_pct,
+           row_number() OVER (PARTITION BY scanner_label ORDER BY utilization_pct) AS worst_rank,
+           max(utilization_pct) OVER (PARTITION BY scanner_label) AS best_pct
+    FROM marts.scanner_utilization_monthly
+)
+SELECT scanner_label,
+       year_month AS worst_month,
+       utilization_pct AS worst_pct,
+       best_pct,
+       round(best_pct - utilization_pct, 1) AS gap_points
+FROM ranked
+WHERE worst_rank = 1
+ORDER BY gap_points DESC
+LIMIT 5;</code></pre></div>
+    <p class="small">Output (5 rows): <code>MR-106 Siemens MAGNETOM Sola (1.5T) · 2026-01 · 20.1 · 42.4 · 22.3; MR-101 Siemens MAGNETOM Vida (3.0T) · 2026-06 · 35.8 · 53.5 · 17.7; MR-105 GE SIGNA Voyager (3.0T) · 2026-02 · 28.9 · 44 · 15.1; MR-102 GE SIGNA Premier (3.0T) · 2026-03 · 33 · 44.4 · 11.4; MR-107 Canon Vantage Elan (1.5T) · 2026-01 · 14.9 · 26 · 11.1</code></p>
+    <p class="small muted">A wide gap between best and worst month is a scheduling problem you can fix. A flat profile is a capacity problem you cannot fix with a rota.</p>
+  </details>
+</article>
+</section>
+  <h2 id="solo">Ready for the solo work?</h2>
+  <p>
+    The problem sets test one skill at a time. The projects test a whole pipeline. When Week 4 ends,
+    the capstone is the only set with no worked answer, and that is on purpose.
+  </p>
+  <div class="card-grid">
+    <div class="card">
+      <span class="tag">Projects</span>
+      <h4>Three guided builds</h4>
+      <p>Warehouse EDA, pipeline build, and the reporting marts. Step-by-step, with the numbers to check against.</p>
+      <p style="margin-bottom:0;"><a class="btn" href="projects.html">Open the projects →</a></p>
+    </div>
+    <div class="card">
+      <span class="tag">Capstone</span>
+      <h4>One build you own</h4>
+      <p>A guided walkthrough plus a solo scope, a rubric out of 100 and a five-minute pitch.</p>
+      <p style="margin-bottom:0;"><a class="btn btn--primary" href="capstone.html">Open the capstone →</a></p>
+    </div>
+  </div>
+
+</main>
+
+<footer class="footer">
+  <div class="footer-inner">
+    <div>
+      <strong style="color:var(--text);">MRI Ops SQL Bootcamp</strong><br>
+      SQL for data engineering, taught with imaging operations data.<br>
+      Synthetic dataset · no protected health information.
+    </div>
+    <nav aria-label="Footer">
+      <a href="setup.html">Lab setup</a>
+      <a href="postgres.html">PostgreSQL</a>
+      <a href="week-1.html">Week 1</a>
+      <a href="week-2.html">Week 2</a>
+      <a href="week-3.html">Week 3</a>
+      <a href="week-4.html">Week 4</a>
+      <a href="problems.html">Problems</a>
+      <a href="projects.html">Projects</a>
+      <a href="capstone.html">Capstone</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="assets/js/app.js"></script>
+</body>
+</html>
+
+

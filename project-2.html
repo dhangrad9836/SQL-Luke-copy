@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Project 2 — Build the MRI warehouse | MRI Ops SQL Bootcamp</title>
+<meta name="description" content="Guided project 2: build a star schema MRI operations warehouse step by step — staging, deduplication, dimensions, fact table, validation and documentation.">
+<link rel="stylesheet" href="assets/css/styles.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2334e0cf'/%3E%3Ctext x='16' y='22' font-family='monospace' font-size='14' font-weight='bold' text-anchor='middle' fill='%2304121a'%3ESQL%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <a class="brand" href="index.html">
+    <span class="brand-mark">MR</span>
+    <span>MRI Ops SQL Bootcamp<small>4 weeks · data engineering</small></span>
+  </a>
+  <button class="menu-toggle" type="button" aria-expanded="false">Menu</button>
+  <nav class="nav" aria-label="Main">
+    <a href="index.html">Overview</a>
+    <a href="setup.html">Lab setup</a>
+    <a href="postgres.html">Postgres</a>
+    <a href="week-1.html">Week 1</a>
+    <a href="week-2.html">Week 2</a>
+    <a href="week-3.html">Week 3</a>
+    <a href="week-4.html">Week 4</a>
+    <a href="problems.html">Problems</a>
+    <a href="projects.html">Projects</a>
+    <a href="capstone.html">Capstone</a>
+  </nav>
+  <span class="progress-pill" data-scope="page" title="Checklist progress on this page">
+    <span class="ring"></span>
+    <span class="js-progress-label">0%</span>
+  </span>
+</header>
+
+<div class="layout">
+  <aside class="sidebar" aria-label="Project 2 navigation">
+    <div class="side-group">
+      <p class="side-title">Project 2 · phases</p>
+      <a class="side-link" href="#phase-1"><span class="n">1</span> Git workflow</a>
+      <a class="side-link" href="#phase-2"><span class="n">2</span> Design on paper</a>
+      <a class="side-link" href="#phase-3"><span class="n">3</span> Create the schemas</a>
+      <a class="side-link" href="#phase-4"><span class="n">4</span> Build staging</a>
+      <a class="side-link" href="#phase-5"><span class="n">5</span> Deduplicate</a>
+      <a class="side-link" href="#phase-6"><span class="n">6</span> Build dimensions</a>
+      <a class="side-link" href="#phase-7"><span class="n">7</span> Build the fact table</a>
+      <a class="side-link" href="#phase-8"><span class="n">8</span> Validate</a>
+      <a class="side-link" href="#phase-9"><span class="n">9</span> Merge and document</a>
+      <a class="side-link" href="#phase-10"><span class="n">10</span> Extend the model</a>
+      <a class="side-link" href="#finish"><span class="n">✓</span> Checklist and rubric</a>
+    </div>
+    <div class="side-group">
+      <p class="side-title">Course</p>
+      <a class="side-link" href="projects.html"><span class="n">P</span> All projects</a>
+      <a class="side-link" href="project-1.html"><span class="n"><</span> Project 1: analysis</a>
+      <a class="side-link" href="project-3.html"><span class="n">></span> Project 3: pipeline</a>
+      <a class="side-link" href="capstone.html"><span class="n">C</span> Capstone</a>
+      <a class="side-link" href="week-2.html"><span class="n">2</span> Week 2 lessons</a>
+    </div>
+  </aside>
+
+  <main id="main" class="content">
+    <div class="page-head" id="overview">
+      <p class="eyebrow">Guided project 2 · 4–6 hours</p>
+      <h1>Raw to star schema warehouse</h1>
+      <p class="lede">
+        Project 1 gave you answers. This project gives you a model. You will turn four raw exports into
+        typed staging tables, remove duplicated studies, build four dimensions and one fact table at a stated grain,
+        then prove the load is correct with six checks before you merge your branch.
+      </p>
+      <div class="meta-chips">
+        <span class="chip"><strong>10</strong> phases</span>
+        <span class="chip"><strong>4</strong> dimensions</span>
+        <span class="chip"><strong>1</strong> fact table</span>
+        <span class="chip">Rows in fact: <strong>11,000</strong></span>
+        <span class="chip">Engine: <strong>DuckDB</strong></span>
+      </div>
+      <p class="small muted" style="margin-top:16px;">
+        Prerequisite: <a href="week-2.html">Week 2, Days 1–3</a> and <a href="project-1.html">Project 1</a>.
+        Every command below runs from the course repo root, unless it says otherwise.
+      </p>
+      <button class="btn btn--ghost sidebar-toggle" type="button" aria-expanded="false" style="margin-top:10px;">Show project menu</button>
+    </div>
+
+    <div class="callout callout--tip">
+      <span class="callout-title">What you are building</span>
+      <p>A folder called <code>project-02-warehouse/</code> with five SQL files in build order, a data dictionary and a README.
+      The schema has four layers: <code>raw</code> (landed files), <code>staging</code> (cleaned and typed),
+      <code>wh</code> (star schema), and later <code>marts</code> in project 3.</p>
+    </div>
+
+    <div class="callout callout--mri">
+      <span class="callout-title">Why a star schema, in MRI terms</span>
+      <p>One exam has one patient, one room, one protocol and one date. Those are your dimensions. The exam itself is the
+      event you count, so it becomes the fact table. Every question a manager asks — volume per room, turnaround per
+      protocol, no-shows per patient age band — is a filter on a dimension and a measure on the fact. That is the whole idea.</p>
+    </div>
+
+    <!-- ============================================================ PHASE 1 -->
+    <section class="day" id="phase-1">
+      <div class="day-head">
+        <span class="day-badge">Phase 1</span>
+        <span class="badge">Git</span>
+        <span class="small muted">20 min</span>
+      </div>
+      <h2>Work on a branch, merge with a PR</h2>
+      <p class="day-goal"><b>Goal:</b> do the whole project on a feature branch, so <code>main</code> always holds a working warehouse.</p>
+
+      <ol class="steps">
+        <li>
+          <b>Create the branch from main</b>
+          <div class="code"><div class="code-head"><span class="lang">bash</span><span>branch</span></div><pre><code>git switch main
+git pull
+git switch -c feat/warehouse</code></pre></div>
+          <p class="small muted">Name branches by what they deliver: <code>feat/warehouse</code>, <code>fix/dedup-key</code>, <code>docs/readme</code>.</p>
+        </li>
+        <li>
+          <b>Protect the repo from the database file</b>
+          <div class="code"><div class="code-head"><span class="lang">bash</span><span>.gitignore</span></div><pre><code>printf '*.duckdb\n*.duckdb.wal\n.venv/\n' &gt;&gt; .gitignore
+git add .gitignore
+git commit -m "Ignore local DuckDB files"</code></pre></div>
+          <p class="small muted"><code>mri_ops.duckdb</code> is about 20 MB and rebuilds in seconds. It does not belong in git.</p>
+        </li>
+        <li>
+          <b>Make small commits as you go</b>
+          <p>One file per commit is a good rule here. A reviewer can then see staging, dedup, dimensions and fact separately.</p>
+          <div class="code"><div class="code-head"><span class="lang">bash</span><span>commit rhythm</span></div><pre><code>git add project-02-warehouse/01_schemas.sql
+git commit -m "Add schema creation for raw, staging and wh"
+
+git add project-02-warehouse/02_staging.sql
+git commit -m "Add staging views with type casts and null handling"</code></pre></div>
+        </li>
+        <li>
+          <b>Open a pull request at the end</b>
+          <p>Push the branch, then open a PR into <code>main</code> on GitHub. Write the PR description as: what changed,
+          how you tested it, and what a reviewer should look at. Merge it yourself once the checks in phase 8 pass.</p>
+          <div class="code"><div class="code-head"><span class="lang">bash</span><span>push the branch</span></div><pre><code>git push -u origin feat/warehouse</code></pre></div>
+        </li>
+      </ol>
+      <div class="callout callout--warn">
+        <span class="callout-title">Do not rebuild on main</span>
+        <p>If a bad join lands on <code>main</code>, every later project inherits it. The branch is not bureaucracy;
+        it is the difference between "I can undo this" and "I have to rebuild the warehouse".</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ PHASE 2 -->
+    <section class="day" id="phase-2">
+      <div class="day-head">
+        <span class="day-badge">Phase 2</span>
+        <span class="badge">Design</span>
+        <span class="small muted">30 min</span>
+      </div>
+      <h2>Design on paper before you write DDL</h2>
+      <p class="day-goal"><b>Goal:</b> write one grain sentence and draw the star. If you cannot state the grain, you cannot build the fact table.</p>
+
+      <p>Save this at the top of <code>project-02-warehouse/00_design.sql</code> as comments. It is the document you will quote in interviews.</p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>the grain statement</span></div>
+        <pre><code>-- GRAIN: one row in wh.fact_exam per completed booking attempt.
+--        The business key is accession (one study). Cancelled and no-show
+--        exams are included, because they are the measure for access analysis.
+--
+-- DIMENSIONS
+--   wh.dim_patient   one row per patient_id            (2,600 rows)
+--   wh.dim_scanner   one row per scanner_id            (8 rows)
+--   wh.dim_protocol  one row per protocol_id           (29 rows)
+--   wh.dim_date      one row per calendar day          (1,096 rows)
+--
+-- WHY NOT ONE FLAT TABLE
+--   A flat table repeats patient and scanner attributes on every exam row.
+--   Fix a scanner label once in the dimension and every report follows.</code></pre>
+      </div>
+
+      <div class="diagram">                         wh.dim_date
+                    date_key (PK)
+                    full_date, year, month
+                           |
+                           | 1
+                           |
+    wh.dim_patient 1 ----&lt; N  wh.fact_exam  N &gt;---- 1  wh.dim_scanner
+    patient_key (PK)          exam_id (PK)              scanner_key (PK)
+    patient_id (NK)           accession (BK)            scanner_id (NK)
+    age_band, insurance       patient_key (FK)          scanner_label, site
+                              scanner_key (FK)
+                              protocol_key (FK)      wh.dim_protocol
+                              scheduled_date_key (FK) protocol_key (PK)
+                              measures:                protocol_id (NK)
+                                scan_minutes           body_part, contrast
+                                wait_minutes
+                                tat_minutes
+                                is_no_show, is_cancelled
+
+    PK = primary key   NK = natural key   BK = business key   FK = foreign key
+    1 ----&lt; N = one dimension row matches many fact rows</div>
+
+      <p>
+        Three conventions to hold for the rest of the course. The fact table stores no descriptive text (no patient name, no scanner
+        model name). Dimensions carry a surrogate integer key plus the natural key from the source system. Every fact row points at a
+        dimension row, or at null when the link is genuinely missing.
+      </p>
+      <div class="callout callout--tip">
+        <span class="callout-title">What you should see</span>
+        <p>One sentence of grain, four dimensions with cardinality arrows, and a written reason for the star.
+        If a classmate can read your diagram and say what one fact row is, the design is done.</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ PHASE 3 -->
+    <section class="day" id="phase-3">
+      <div class="day-head">
+        <span class="day-badge">Phase 3</span>
+        <span class="badge">DDL</span>
+        <span class="small muted">10 min</span>
+      </div>
+      <h2>Create the four schemas</h2>
+      <p class="day-goal"><b>Goal:</b> one schema per layer, created with <code>IF NOT EXISTS</code> so re-running never fails.</p>
+
+      <p><code>project-02-warehouse/01_schemas.sql</code>:</p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>01_schemas.sql</span></div>
+        <pre><code>CREATE SCHEMA IF NOT EXISTS raw;      -- landed files, untouched
+CREATE SCHEMA IF NOT EXISTS staging;  -- cleaned, still one row per source row
+CREATE SCHEMA IF NOT EXISTS wh;       -- star schema
+CREATE SCHEMA IF NOT EXISTS marts;    -- project 3 fills this
+
+-- Confirm (filter out main, pg_catalog and system entries)
+SELECT schema_name
+FROM information_schema.schemata
+WHERE schema_name IN ('raw', 'staging', 'wh', 'marts')
+ORDER BY schema_name;</code></pre>
+      </div>
+      <div class="callout callout--tip">
+        <span class="callout-title">What you should see</span>
+        <p>Four rows: <code>marts</code>, <code>raw</code>, <code>staging</code>, <code>wh</code>. Without the filter the
+        catalog also lists <code>main</code>, <code>information_schema</code> and <code>pg_catalog</code>, plus a
+        <code>main</code> row for each attached database. Filter to the schemas you created so the check is readable.</p>
+      </div>
+      <p class="small muted">
+        Run it: <code>duckdb mri_ops.duckdb -c ".read project-02-warehouse/01_schemas.sql"</code>.
+        Re-run it twice. The second run must not error. That property is called idempotency, and you will rely on it
+        for every pipeline step in Week 4.
+      </p>
+    </section>
+
+    <!-- ============================================================ PHASE 4 -->
+    <section class="day" id="phase-4">
+      <div class="day-head">
+        <span class="day-badge">Phase 4</span>
+        <span class="badge">Staging</span>
+        <span class="small muted">60 min</span>
+      </div>
+      <h2>Build staging views</h2>
+      <p class="day-goal"><b>Goal:</b> fix types, whitespace, case and nulls in one place, without changing row counts.</p>
+
+      <p>
+        Staging is the cheapest place to fix bad data. Every fix you make here saves a <code>CASE</code> expression in
+        twenty later queries. Use views, not tables, while you iterate: a view always reflects the latest raw load.
+      </p>
+      <p><code>project-02-warehouse/02_staging.sql</code>, part one:</p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>02_staging.sql — exams</span></div>
+        <pre><code>CREATE OR REPLACE VIEW staging.stg_exams AS
+SELECT
+    exam_id,
+    trim(accession)                                  AS accession,
+    patient_id,
+    scanner_id,
+    protocol_id,
+    site_id,
+    scheduled_at,
+    arrived_at,
+    started_at,
+    ended_at,
+    lower(trim(status))                              AS status,
+    trim(priority)                                   AS priority,
+    scheduled_by,
+    CAST(trim(ingested_at) AS TIMESTAMP)             AS ingested_at,
+    trim(body_part)                                  AS body_part,
+    date_diff('minute', scheduled_at, started_at)    AS wait_minutes,
+    date_diff('minute', started_at, ended_at)        AS scan_minutes
+FROM raw.exams;</code></pre>
+      </div>
+      <p>Part two, patients and protocols, where the real cleaning happens:</p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>02_staging.sql — patients and protocols</span></div>
+        <pre><code>CREATE OR REPLACE VIEW staging.stg_patients AS
+SELECT
+    patient_id,
+    mrn,
+    birth_date,
+    sex,
+    zip_code,
+    coalesce(nullif(trim(insurance), ''), 'Unknown') AS insurance,
+    preferred_language,
+    first_visit_date,
+    date_diff('year', birth_date, DATE '2026-06-30') AS age_at_extract
+FROM raw.patients;
+
+CREATE OR REPLACE VIEW staging.stg_protocols AS
+SELECT
+    protocol_id,
+    protocol_name,
+    body_part,
+    sequence_label,
+    sequence_type,
+    CASE WHEN upper(trim(requires_contrast)) = 'Y' THEN TRUE ELSE FALSE END AS requires_contrast,
+    te_ms,
+    tr_ms,
+    slice_thickness_mm,
+    acquisition_min
+FROM raw.protocols;</code></pre>
+      </div>
+      <p>
+        Four decisions worth naming in your README. <code>ingested_at</code> arrives as text, so it is cast once, here.
+        <code>status</code> is lowercased so <code>'Completed'</code> and <code>'completed'</code> cannot split a report.
+        Missing insurance becomes <code>'Unknown'</code> instead of a blank, so the patient count never changes silently.
+        The <code>'Y'</code>/<code>'N'</code> text flag becomes a real boolean, so typos fail loudly at load time.
+      </p>
+
+      <h3>Verify row counts did not move</h3>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>staging vs raw</span></div>
+        <pre><code>SELECT
+    (SELECT count(*) FROM raw.exams)               AS raw_exams,
+    (SELECT count(*) FROM staging.stg_exams)       AS stg_exams,
+    (SELECT count(*) FROM raw.patients)            AS raw_patients,
+    (SELECT count(*) FROM staging.stg_patients)    AS stg_patients,
+    (SELECT count(*) FROM raw.protocols)           AS raw_protocols,
+    (SELECT count(*) FROM staging.stg_protocols)   AS stg_protocols;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>raw_exams</th><th>stg_exams</th><th>raw_patients</th><th>stg_patients</th><th>raw_protocols</th><th>stg_protocols</th></tr></thead>
+          <tbody><tr><td>11,160</td><td>11,160</td><td>2,600</td><td>2,600</td><td>29</td><td>29</td></tr></tbody>
+        </table>
+      </div>
+      <p class="small muted">
+        Staging must be a one-to-one transformation. If a count changes here, you filtered rows by accident and
+        every downstream number is wrong. Also build <code>stg_scanners</code>, <code>stg_series</code>,
+        <code>stg_reports</code> and <code>stg_events</code> the same way, and check each count against raw
+        (8, 69,039, 10,578 and 290).
+      </p>
+      <div class="callout callout--warn">
+        <span class="callout-title">Casting fails loudly, and that is good</span>
+        <p>If one row of <code>ingested_at</code> held <code>'not a date'</code>, the cast would error instead of
+        producing a silent null. In a real pipeline you would land the bad row in a quarantine table and alert.
+        For now: let it fail, read the error, fix the source rule.</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ PHASE 5 -->
+    <section class="day" id="phase-5">
+      <div class="day-head">
+        <span class="day-badge">Phase 5</span>
+        <span class="badge">Dedup</span>
+        <span class="small muted">30 min</span>
+      </div>
+      <h2>Remove duplicated studies</h2>
+      <p class="day-goal"><b>Goal:</b> get from 11,160 raw rows to 11,000 studies, with a rule you can defend.</p>
+
+      <p>
+        Two feeds wrote each duplicated study: the RIS at booking, the modality interface at exam start. The row counts differ,
+        the timestamps differ, and sometimes the priority differs. You cannot use <code>DISTINCT</code>, because the rows are
+        not identical. You need a rule: keep the most recently ingested version of each accession.
+      </p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>03_dedup.sql</span></div>
+        <pre><code>CREATE OR REPLACE TABLE staging.stg_exams_dedup AS
+SELECT
+    exam_id, accession, patient_id, scanner_id, protocol_id, site_id,
+    scheduled_at, arrived_at, started_at, ended_at, status, priority,
+    scheduled_by, ingested_at, body_part, wait_minutes, scan_minutes
+FROM (
+    SELECT
+        e.*,
+        row_number() OVER (
+            PARTITION BY accession
+            ORDER BY ingested_at DESC, exam_id DESC
+        ) AS rn
+    FROM staging.stg_exams e
+) ranked
+WHERE rn = 1;</code></pre>
+      </div>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>prove the rule worked</span></div>
+        <pre><code>SELECT
+    (SELECT count(*) FROM staging.stg_exams)                 AS staging_rows,
+    (SELECT count(*) FROM staging.stg_exams_dedup)           AS dedup_rows,
+    (SELECT count(*) FROM staging.stg_exams)
+      - (SELECT count(*) FROM staging.stg_exams_dedup)       AS removed,
+    (SELECT count(*) FROM (
+        SELECT accession FROM staging.stg_exams_dedup
+        GROUP BY accession HAVING count(*) &gt; 1))             AS remaining_duplicates;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>staging_rows</th><th>dedup_rows</th><th>removed</th><th>remaining_duplicates</th></tr></thead>
+          <tbody><tr><td>11,160</td><td>11,000</td><td>160</td><td>0</td></tr></tbody>
+        </table>
+      </div>
+      <p>
+        160 accessions arrived twice, so 160 rows had to go. The count of duplicate accessions in the raw feed is also 160,
+        which means every duplicate arrived exactly twice, never three times. Worth stating: if a third feed appeared later,
+        this rule still keeps one row, but the count would jump.
+      </p>
+      <div class="callout callout--mri">
+        <span class="callout-title">Why accession is the business key, not exam_id</span>
+        <p>The accession number is what the RIS, the modality and the PACS all agree on, because it is printed on the worklist
+        and typed into the scanner. <code>exam_id</code> is a local database id, and each source system generates its own.
+        That is why the duplicate rows carry different <code>exam_id</code> values for the same study. Model on the key the
+        clinicians use.</p>
+      </div>
+      <div class="callout callout--warn">
+        <span class="callout-title">Late arriving rows</span>
+        <p>Some rows have an <code>ingested_at</code> days after the exam. Sorting by <code>ingested_at DESC</code> means the
+        late copy wins when it is the better one. That is deliberate, and it is why the dedup column lives in staging rather than
+        in an ad-hoc query.</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ PHASE 6 -->
+    <section class="day" id="phase-6">
+      <div class="day-head">
+        <span class="day-badge">Phase 6</span>
+        <span class="badge">Dimensions</span>
+        <span class="small muted">60 min</span>
+      </div>
+      <h2>Build the four dimensions</h2>
+      <p class="day-goal"><b>Goal:</b> one clean row per entity, with a surrogate key and the natural key kept for traceability.</p>
+
+      <p><code>project-02-warehouse/04_dimensions.sql</code>. Start with the date dimension: 1,096 rows, 2024-01-01 to 2026-12-31.</p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>dim_date</span></div>
+        <pre><code>CREATE OR REPLACE TABLE wh.dim_date AS
+SELECT
+    CAST(strftime(d, '%Y%m%d') AS INTEGER)                AS date_key,
+    CAST(d AS DATE)                                       AS full_date,
+    CAST(year(d) AS INTEGER)                              AS year,
+    CAST(quarter(d) AS INTEGER)                           AS quarter,
+    CAST(month(d) AS INTEGER)                             AS month,
+    strftime(d, '%B')                                     AS month_name,
+    strftime(d, '%Y-%m')                                  AS year_month,
+    CAST(isodow(d) AS INTEGER)                            AS day_of_week,
+    strftime(d, '%A')                                     AS day_name,
+    CASE WHEN isodow(d) IN (6, 7) THEN TRUE ELSE FALSE END AS is_weekend
+FROM (
+    SELECT generate_series AS d
+    FROM generate_series(DATE '2024-01-01', DATE '2026-12-31', INTERVAL 1 DAY)
+);</code></pre>
+      </div>
+      <p>
+        A date table looks like busywork until you compute capacity. Utilisation needs weekday counts, and a date table gives
+        them without a <code>CASE</code> expression on <code>dayofweek()</code> in every query. It also makes month-over-month
+        comparisons safe when a month has no exams.
+      </p>
+
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>dim_patient, dim_scanner, dim_protocol</span></div>
+        <pre><code>CREATE OR REPLACE TABLE wh.dim_patient AS
+SELECT
+    row_number() OVER (ORDER BY patient_id) AS patient_key,
+    patient_id,
+    mrn,
+    sex,
+    insurance,
+    preferred_language,
+    age_at_extract,
+    CASE
+        WHEN age_at_extract &lt; 30 THEN '18-29'
+        WHEN age_at_extract &lt; 45 THEN '30-44'
+        WHEN age_at_extract &lt; 60 THEN '45-59'
+        WHEN age_at_extract &lt; 75 THEN '60-74'
+        ELSE '75+'
+    END AS age_band
+FROM staging.stg_patients;
+
+CREATE OR REPLACE TABLE wh.dim_scanner AS
+SELECT
+    row_number() OVER (ORDER BY sc.scanner_id) AS scanner_key,
+    sc.scanner_id,
+    'MR-' || sc.scanner_id || ' ' || sc.manufacturer || ' ' || sc.model
+        || ' (' || sc.field_strength_t || 'T)'  AS scanner_label,
+    sc.manufacturer,
+    sc.model,
+    sc.field_strength_t,
+    CAST(year(sc.install_date) AS INTEGER)      AS install_year,
+    sc.software_version,
+    sc.site_id,
+    s.site_name,
+    s.city
+FROM staging.stg_scanners sc
+LEFT JOIN raw.sites s USING (site_id);
+
+CREATE OR REPLACE TABLE wh.dim_protocol AS
+SELECT
+    row_number() OVER (ORDER BY protocol_id) AS protocol_key,
+    protocol_id,
+    protocol_name,
+    body_part,
+    sequence_label,
+    sequence_type,
+    requires_contrast,
+    acquisition_min
+FROM staging.stg_protocols;</code></pre>
+      </div>
+      <p>
+        The scanner label includes the id on purpose: two rooms are the same model, so a label built from
+        manufacturer and model alone would merge MR-101 and MR-108 in every report.
+      </p>
+
+      <h3>Check the dimensions</h3>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>row counts and a spot check</span></div>
+        <pre><code>SELECT
+    (SELECT count(*) FROM wh.dim_date)     AS dates,
+    (SELECT count(*) FROM wh.dim_patient)  AS patients,
+    (SELECT count(*) FROM wh.dim_scanner)  AS scanners,
+    (SELECT count(*) FROM wh.dim_protocol) AS protocols;
+
+SELECT patient_key, patient_id, age_band, insurance
+FROM wh.dim_patient ORDER BY patient_key LIMIT 3;
+
+SELECT scanner_key, scanner_label, site_name
+FROM wh.dim_scanner ORDER BY scanner_key LIMIT 3;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>dates</th><th>patients</th><th>scanners</th><th>protocols</th></tr></thead>
+          <tbody><tr><td>1,096</td><td>2,600</td><td>8</td><td>29</td></tr></tbody>
+        </table>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>patient_key</th><th>patient_id</th><th>age_band</th><th>insurance</th><th>scanner_key</th><th>scanner_label</th><th>site_name</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>1</td><td>60-74</td><td>Unknown</td><td>1</td><td>MR-101 Siemens MAGNETOM Vida (3.0T)</td><td>Northgate Imaging Center</td></tr>
+            <tr><td>2</td><td>2</td><td>45-59</td><td>Commercial</td><td>2</td><td>MR-102 GE SIGNA Premier (3.0T)</td><td>Northgate Imaging Center</td></tr>
+            <tr><td>3</td><td>3</td><td>30-44</td><td>Self-pay</td><td>3</td><td>MR-103 Siemens MAGNETOM Altea (1.5T)</td><td>Northgate Imaging Center</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout callout--tip">
+        <span class="callout-title">What you should see</span>
+        <p>1,096 date rows, 2,600 patients, 8 scanners, 29 protocols. <code>patient_key</code> starts at 1 and has no gaps.
+        Two facts worth knowing: 434 patients carry <code>'Unknown'</code> insurance, and the age bands split
+        <code>75+</code> 574, <code>60-74</code> 563, <code>45-59</code> 526, <code>30-44</code> 523, <code>18-29</code> 414.
+        Ten of the 29 protocols require contrast.</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ PHASE 7 -->
+    <section class="day" id="phase-7">
+      <div class="day-head">
+        <span class="day-badge">Phase 7</span>
+        <span class="badge">Fact</span>
+        <span class="small muted">60 min</span>
+      </div>
+      <h2>Build the fact table with explicit DDL</h2>
+      <p class="day-goal"><b>Goal:</b> one row per exam, 26 typed columns, a primary key, and a load you can re-run.</p>
+
+      <p>
+        Dimensions can be built with <code>CREATE TABLE AS</code>. The fact table should not be, for two reasons: a
+        primary key lets an incremental load upsert instead of duplicate, and declared types stop silent drift when the
+        source feed changes a column. <code>project-02-warehouse/05_fact_exam.sql</code>:
+      </p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>05_fact_exam.sql — DDL</span></div>
+        <pre><code>CREATE OR REPLACE TABLE wh.fact_exam (
+    exam_id             INTEGER PRIMARY KEY,
+    accession           VARCHAR NOT NULL,
+    patient_key         INTEGER,
+    scanner_key         INTEGER,
+    protocol_key        INTEGER,
+    scheduled_date_key  INTEGER,
+    site_id             INTEGER,
+    status              VARCHAR,
+    priority            VARCHAR,
+    body_part           VARCHAR,
+    scheduled_at        TIMESTAMP,
+    started_at          TIMESTAMP,
+    ended_at            TIMESTAMP,
+    wait_minutes        INTEGER,
+    scan_minutes        INTEGER,
+    requires_contrast   BOOLEAN,
+    is_completed        INTEGER,
+    is_no_show          INTEGER,
+    is_cancelled        INTEGER,
+    tat_minutes         INTEGER,
+    report_status       VARCHAR,
+    series_count        INTEGER,
+    instance_count      BIGINT,
+    injection_id        INTEGER,
+    volume_ml           DECIMAL(4,1),
+    agent               VARCHAR
+);</code></pre>
+      </div>
+      <p>Then the load. Note the aggregate subquery for series, and the left joins that keep unassigned exams.</p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>05_fact_exam.sql — load</span></div>
+        <pre><code>INSERT INTO wh.fact_exam
+SELECT
+    e.exam_id,
+    e.accession,
+    p.patient_key,
+    sc.scanner_key,
+    pr.protocol_key,
+    CAST(strftime(e.scheduled_at, '%Y%m%d') AS INTEGER) AS scheduled_date_key,
+    e.site_id,
+    e.status,
+    e.priority,
+    e.body_part,
+    e.scheduled_at,
+    e.started_at,
+    e.ended_at,
+    e.wait_minutes,
+    e.scan_minutes,
+    pr.requires_contrast,
+    CASE WHEN e.status = 'completed' THEN 1 ELSE 0 END AS is_completed,
+    CASE WHEN e.status = 'no-show' THEN 1 ELSE 0 END  AS is_no_show,
+    CASE WHEN e.status = 'cancelled' THEN 1 ELSE 0 END AS is_cancelled,
+    r.tat_minutes,
+    r.report_status,
+    COALESCE(sr.series_count, 0)  AS series_count,
+    COALESCE(sr.instances, 0)     AS instance_count,
+    ci.injection_id,
+    ci.volume_ml,
+    ci.agent
+FROM staging.stg_exams_dedup e
+LEFT JOIN wh.dim_patient  p  ON p.patient_id  = e.patient_id
+LEFT JOIN wh.dim_scanner  sc ON sc.scanner_id = e.scanner_id
+LEFT JOIN wh.dim_protocol pr ON pr.protocol_id = e.protocol_id
+LEFT JOIN staging.stg_reports r ON r.exam_id = e.exam_id
+LEFT JOIN (
+    SELECT exam_id, count(*) AS series_count, sum(instance_count) AS instances
+    FROM staging.stg_series
+    GROUP BY exam_id
+) sr ON sr.exam_id = e.exam_id
+LEFT JOIN raw.contrast_injections ci ON ci.exam_id = e.exam_id;</code></pre>
+      </div>
+      <p class="small muted">
+        <code>CREATE OR REPLACE TABLE</code> drops and recreates, so the file is safe to re-run. In Week 4 you will replace
+        this full rebuild with an upsert and keep the same column list.
+      </p>
+      <div class="callout callout--tip">
+        <span class="callout-title">What you should see</span>
+        <p><code>SELECT count(*) FROM wh.fact_exam</code> returns <strong>11,000</strong>. Of those, 10,578 are completed,
+        10,425 have a report turnaround time, and 1,855 distinct patients appear. The fact table has 26 columns; check with
+        <code>SELECT count(*) FROM (DESCRIBE wh.fact_exam)</code>.</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ PHASE 8 -->
+    <section class="day" id="phase-8">
+      <div class="day-head">
+        <span class="day-badge">Phase 8</span>
+        <span class="badge">Validate</span>
+        <span class="small muted">45 min</span>
+      </div>
+      <h2>Run six checks before you merge</h2>
+      <p class="day-goal"><b>Goal:</b> prove the load is correct with queries that return zero rows when everything is fine.</p>
+
+      <p><code>project-02-warehouse/06_validate.sql</code>:</p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>06_validate.sql</span></div>
+        <pre><code>-- 1. Row counts: fact must equal the deduplicated staging set
+SELECT (SELECT count(*) FROM staging.stg_exams_dedup) AS staging_rows,
+       (SELECT count(*) FROM wh.fact_exam)            AS fact_rows,
+       (SELECT count(*) FROM staging.stg_exams_dedup)
+         - (SELECT count(*) FROM wh.fact_exam)        AS difference;
+
+-- 2. One row per accession (no grain violations)
+SELECT accession, count(*) AS rows
+FROM wh.fact_exam
+GROUP BY accession
+HAVING count(*) &gt; 1;
+
+-- 3. Referential integrity: every patient key resolves
+SELECT count(*) AS orphan_patient_keys
+FROM wh.fact_exam f
+LEFT JOIN wh.dim_patient p ON p.patient_key = f.patient_key
+WHERE f.patient_key IS NOT NULL AND p.patient_key IS NULL;
+
+-- 4. Range check on duration
+SELECT count(*) AS impossible_durations
+FROM wh.fact_exam
+WHERE scan_minutes &lt; 0 OR scan_minutes &gt; 240;
+
+-- 5. Known exception, measured not hidden
+SELECT count(*) AS completed_without_report
+FROM wh.fact_exam
+WHERE status = 'completed' AND tat_minutes IS NULL;
+
+-- 6. Dimension keys are all present
+SELECT count(*) AS null_keys
+FROM wh.fact_exam
+WHERE patient_key IS NULL OR protocol_key IS NULL OR scheduled_date_key IS NULL;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Check</th><th>Expected result</th><th>Verdict</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>Staging vs fact row count</td><td>11,000 / 11,000, difference 0</td><td><span class="badge badge--ok">pass</span></td></tr>
+            <tr><td>2</td><td>Duplicate accessions</td><td>0 rows</td><td><span class="badge badge--ok">pass</span></td></tr>
+            <tr><td>3</td><td>Orphan patient keys</td><td>0</td><td><span class="badge badge--ok">pass</span></td></tr>
+            <tr><td>4</td><td>Impossible durations</td><td>0</td><td><span class="badge badge--ok">pass</span></td></tr>
+            <tr><td>5</td><td>Completed without report</td><td>153, known exception</td><td><span class="badge badge--warn">explained</span></td></tr>
+            <tr><td>6</td><td>Null dimension keys</td><td>0</td><td><span class="badge badge--ok">pass</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Check 4 also tells you the real range: scan minutes run from 19 to 97, so the data is sane and the 240-minute
+        guard is generous. Check 5 is the interesting one. 153 completed exams have no report, and that is a source
+        problem, not a load problem. Your job is to measure it and write it in the README, not to make it disappear.
+      </p>
+      <div class="callout callout--warn">
+        <span class="callout-title">One deliberate null is correct</span>
+        <p>39 fact rows have a null <code>scanner_key</code>. That is right: those exams have no room assigned in the source,
+        and inventing a fake "Unknown scanner" row would hide an operational gap. Null means "not recorded". A placeholder
+        dimension row would mean "we know, and it is this". Only one of those is true.</p>
+      </div>
+      <div class="callout callout--tip">
+        <span class="callout-title">What you should see</span>
+        <p>Five checks that return 0 and one that returns 153. Any other number means stop and investigate before you merge.
+        Rebuild from scratch once (<code>.read 01_schemas.sql</code> through <code>05_fact_exam.sql</code>) and confirm
+        you get exactly the same results. Reproducibility is part of correctness.</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ PHASE 9 -->
+    <section class="day" id="phase-9">
+      <div class="day-head">
+        <span class="day-badge">Phase 9</span>
+        <span class="badge">Document</span>
+        <span class="small muted">45 min</span>
+      </div>
+      <h2>Merge the branch and document the model</h2>
+      <p class="day-goal"><b>Goal:</b> a PR a reviewer can approve, and a data dictionary a new teammate can read without asking you.</p>
+
+      <p>Open the pull request, paste the check results into the description, and merge. Then update <code>README.md</code>.</p>
+      <div class="code">
+        <div class="code-head"><span class="lang">markdown</span><span>README.md template</span></div>
+        <pre><code># MRI operations warehouse
+
+A star schema built from raw RIS, PACS and scanner log exports.
+
+## Grain
+One row in `wh.fact_exam` per booking attempt (completed, cancelled or no-show).
+Business key: accession. Surrogate key: exam_id.
+
+## Model
+dim_patient (1) --&lt; fact_exam &gt;-- (1) dim_scanner
+dim_protocol (1) --&lt; fact_exam &gt;-- (1) dim_date
+
+## Layers
+| Schema | Purpose | Objects |
+| --- | --- | --- |
+| raw | landed CSV files, no changes | 13 tables |
+| staging | typed, trimmed, deduplicated | 7 views + 1 table |
+| wh | star schema | 4 dimensions + 1 fact |
+| marts | reporting tables | project 3 |
+
+## Row counts
+| Object | Rows |
+| --- | --- |
+| raw.exams | 11,160 |
+| staging.stg_exams_dedup | 11,000 |
+| wh.fact_exam | 11,000 |
+| wh.dim_patient | 2,600 |
+| wh.dim_scanner | 8 |
+| wh.dim_protocol | 29 |
+| wh.dim_date | 1,096 |
+
+## Quality checks
+| Check | Result |
+| --- | --- |
+| staging vs fact rows | 0 difference |
+| duplicate accessions | 0 |
+| orphan patient keys | 0 |
+| impossible durations | 0 |
+| completed without report | 153 (known source gap) |
+| null dimension keys | 0 |
+
+## Decisions
+- Dedup on accession, newest ingested_at wins. Two feeds write the same study.
+- Missing insurance becomes 'Unknown' in staging, so patient counts stay stable.
+- Scanner label includes scanner_id: two rooms share a model name.
+- Nulls stay null in the fact table when the source has no value.
+
+## How to rebuild
+    duckdb mri_ops.duckdb -c ".read project-02-warehouse/01_schemas.sql"
+    duckdb mri_ops.duckdb -c ".read project-02-warehouse/02_staging.sql"
+    duckdb mri_ops.duckdb -c ".read project-02-warehouse/03_dedup.sql"
+    duckdb mri_ops.duckdb -c ".read project-02-warehouse/04_dimensions.sql"
+    duckdb mri_ops.duckdb -c ".read project-02-warehouse/05_fact_exam.sql"
+    duckdb mri_ops.duckdb -c ".read project-02-warehouse/06_validate.sql"</code></pre>
+      </div>
+
+      <h3>Data dictionary: fact_exam</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Column</th><th>Type</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td>exam_id</td><td>INTEGER</td><td>Primary key. Local exam id from the RIS.</td></tr>
+            <tr><td>accession</td><td>VARCHAR</td><td>Business key. One study. Unique after dedup.</td></tr>
+            <tr><td>patient_key</td><td>INTEGER</td><td>FK to <code>dim_patient</code>.</td></tr>
+            <tr><td>scanner_key</td><td>INTEGER</td><td>FK to <code>dim_scanner</code>. Null when no room was assigned (39 rows).</td></tr>
+            <tr><td>protocol_key</td><td>INTEGER</td><td>FK to <code>dim_protocol</code>.</td></tr>
+            <tr><td>scheduled_date_key</td><td>INTEGER</td><td>FK to <code>dim_date</code>, format YYYYMMDD.</td></tr>
+            <tr><td>site_id</td><td>INTEGER</td><td>Natural key of the imaging site. Null for the 39 unassigned exams.</td></tr>
+            <tr><td>status</td><td>VARCHAR</td><td><code>completed</code>, <code>cancelled</code> or <code>no-show</code>.</td></tr>
+            <tr><td>priority</td><td>VARCHAR</td><td><code>Routine</code>, <code>Urgent</code> or <code>STAT</code>.</td></tr>
+            <tr><td>body_part</td><td>VARCHAR</td><td>Denormalised from the protocol for fast filtering.</td></tr>
+            <tr><td>scheduled_at</td><td>TIMESTAMP</td><td>Booked start time.</td></tr>
+            <tr><td>started_at</td><td>TIMESTAMP</td><td>Actual scan start. Null if never scanned.</td></tr>
+            <tr><td>ended_at</td><td>TIMESTAMP</td><td>Actual scan end.</td></tr>
+            <tr><td>wait_minutes</td><td>INTEGER</td><td><code>started_at - scheduled_at</code>. Mean is 18.6 minutes.</td></tr>
+            <tr><td>scan_minutes</td><td>INTEGER</td><td><code>ended_at - started_at</code>. Range 19 to 97.</td></tr>
+            <tr><td>requires_contrast</td><td>BOOLEAN</td><td>True when the protocol needs gadolinium.</td></tr>
+            <tr><td>is_completed</td><td>INTEGER</td><td>1 when the exam was performed. Safe to <code>sum()</code>.</td></tr>
+            <tr><td>is_no_show</td><td>INTEGER</td><td>1 for a no-show. 108 rows.</td></tr>
+            <tr><td>is_cancelled</td><td>INTEGER</td><td>1 for a cancellation. 314 rows after dedup (321 in raw).</td></tr>
+            <tr><td>tat_minutes</td><td>INTEGER</td><td>Report turnaround, dictation start to signature. Null for 153 completed exams.</td></tr>
+            <tr><td>report_status</td><td>VARCHAR</td><td><code>final</code>, <code>addendum</code> or <code>preliminary</code>.</td></tr>
+            <tr><td>series_count</td><td>INTEGER</td><td>DICOM series in the study. Average 6.2 in the warehouse (6.5 in raw, where duplicates lift the mean).</td></tr>
+            <tr><td>instance_count</td><td>BIGINT</td><td>Total images across those series.</td></tr>
+            <tr><td>injection_id</td><td>INTEGER</td><td>Contrast injection record, null when none. 4,349 fact rows carry one (4,412 in raw).</td></tr>
+            <tr><td>volume_ml</td><td>DECIMAL(4,1)</td><td>Contrast volume in millilitres.</td></tr>
+            <tr><td>agent</td><td>VARCHAR</td><td>Contrast agent name.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Data dictionary: dimensions</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Table</th><th>Column</th><th>Type</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td>dim_date</td><td>date_key</td><td>INTEGER</td><td>Primary key, YYYYMMDD.</td></tr>
+            <tr><td>dim_date</td><td>full_date</td><td>DATE</td><td>Calendar date. 2024-01-01 to 2026-12-31.</td></tr>
+            <tr><td>dim_date</td><td>year_month</td><td>VARCHAR</td><td>Reporting bucket, e.g. <code>2025-03</code>.</td></tr>
+            <tr><td>dim_date</td><td>day_name</td><td>VARCHAR</td><td>Weekday name, useful for schedule analysis.</td></tr>
+            <tr><td>dim_date</td><td>is_weekend</td><td>BOOLEAN</td><td>True for Saturday and Sunday. 312 weekend days in range.</td></tr>
+            <tr><td>dim_patient</td><td>patient_key</td><td>INTEGER</td><td>Surrogate primary key.</td></tr>
+            <tr><td>dim_patient</td><td>patient_id</td><td>INTEGER</td><td>Natural key from the RIS. 2,600 patients, 1,855 with exams.</td></tr>
+            <tr><td>dim_patient</td><td>insurance</td><td>VARCHAR</td><td>Payer. Missing values become <code>'Unknown'</code> (434 rows).</td></tr>
+            <tr><td>dim_patient</td><td>age_band</td><td>VARCHAR</td><td>Five bands from 18-29 to 75+. Age measured at 2026-06-30.</td></tr>
+            <tr><td>dim_scanner</td><td>scanner_key</td><td>INTEGER</td><td>Surrogate primary key.</td></tr>
+            <tr><td>dim_scanner</td><td>scanner_id</td><td>INTEGER</td><td>Natural key, 101 to 108.</td></tr>
+            <tr><td>dim_scanner</td><td>scanner_label</td><td>VARCHAR</td><td>Readable label including the id, e.g. <code>MR-104 Philips Ingenia Ambition (1.5T)</code>.</td></tr>
+            <tr><td>dim_scanner</td><td>field_strength_t</td><td>DECIMAL</td><td>1.5 or 3.0 tesla.</td></tr>
+            <tr><td>dim_scanner</td><td>site_name</td><td>VARCHAR</td><td>Imaging site from <code>raw.sites</code>.</td></tr>
+            <tr><td>dim_protocol</td><td>protocol_key</td><td>INTEGER</td><td>Surrogate primary key.</td></tr>
+            <tr><td>dim_protocol</td><td>protocol_id</td><td>INTEGER</td><td>Natural key. 19 of 29 rows are booked by exams.</td></tr>
+            <tr><td>dim_protocol</td><td>requires_contrast</td><td>BOOLEAN</td><td>Converted from the source <code>'Y'</code>/<code>'N'</code> text flag.</td></tr>
+            <tr><td>dim_protocol</td><td>acquisition_min</td><td>INTEGER</td><td>Reference acquisition time for one sequence.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>Commit and merge:</p>
+      <div class="code"><div class="code-head"><span class="lang">bash</span><span>finish the branch</span></div><pre><code>git add README.md project-02-warehouse/
+git commit -m "Document warehouse model and data dictionary"
+git push
+# open the PR on GitHub, confirm the six checks, then merge into main</code></pre></div>
+      <div class="callout callout--tip">
+        <span class="callout-title">What you should see</span>
+        <p>The PR shows about five commits, one per build step. The README renders the star diagram and both data
+        dictionaries. A reviewer can answer "what is one fact row" from the README alone.</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ PHASE 10 -->
+    <section class="day" id="phase-10">
+      <div class="day-head">
+        <span class="day-badge">Phase 10</span>
+        <span class="badge">Extend</span>
+        <span class="small muted">30 min</span>
+      </div>
+      <h2>Add a dimension of your own</h2>
+      <p class="day-goal"><b>Goal:</b> extend the model without breaking it, then rebuild from scratch and re-run the checks.</p>
+
+      <p>
+        The model is missing a site dimension: <code>client.site_name</code> is copied into every scanner row, and the fact
+        table carries a raw <code>site_id</code>. Pull it out, the way you did for scanners.
+      </p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>07_dim_site.sql</span></div>
+        <pre><code>CREATE OR REPLACE TABLE wh.dim_site AS
+SELECT
+    row_number() OVER (ORDER BY site_id) AS site_key,
+    site_id,
+    site_name,
+    city,
+    state,
+    CAST(scanner_count AS INTEGER) AS scanner_count
+FROM raw.sites;
+
+-- Prove it connects: exams per site, keeping the unassigned group
+SELECT coalesce(s.site_name, 'Unassigned') AS site, count(*) AS exams
+FROM wh.fact_exam f
+LEFT JOIN wh.dim_site s ON s.site_id = f.site_id
+GROUP BY 1
+ORDER BY exams DESC;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>site</th><th>exams</th></tr></thead>
+          <tbody>
+            <tr><td>Northgate Imaging Center</td><td>5,775</td></tr>
+            <tr><td>Riverbend Hospital MRI</td><td>2,975</td></tr>
+            <tr><td>Cascade Ortho &amp; Spine</td><td>2,211</td></tr>
+            <tr><td>Unassigned</td><td>39</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Three site rows, and the fourth group is the 39 null-site exams. Note the totals differ from project 1
+        (5,775 against 5,860) because 160 duplicate rows are gone. That is the model doing its job: the number shrank
+        because the data got cleaner, not because a filter changed.
+      </p>
+      <p><strong>Second option, harder.</strong> Build <code>dim_radiologist</code> from the 14 staff members with role
+      <code>'Radiologist'</code>. It works as a standalone dimension, but your fact table has no radiologist key: the link
+      lives in <code>raw.reports</code>, and one exam can have several reports (final plus addendum). Adding it properly means
+      deciding whether reporting becomes a second fact table at report grain. Write that decision in the README even if you
+      do not build it. Naming a modeling choice is the skill.</p>
+      <div class="callout callout--warn">
+        <span class="callout-title">Rebuild, then re-check</span>
+        <p>Run all six files from <code>01_schemas.sql</code> to <code>06_validate.sql</code> again after adding the dimension.
+        The six checks must still pass. A dimension that breaks the load is worse than no dimension.</p>
+      </div>
+    </section>
+
+    <div class="callout callout--warn" style="margin-top:36px;">
+      <span class="callout-title">Common mistakes in this project</span>
+      <ul>
+        <li>Using <code>DISTINCT</code> instead of <code>ROW_NUMBER()</code>. The duplicate rows differ, so <code>DISTINCT</code> keeps both.</li>
+        <li>Partitioning the dedup by <code>exam_id</code>. Each feed has its own id, so nothing is removed.</li>
+        <li>Building the fact table with <code>CREATE TABLE AS</code> and losing the primary key you need in Week 4.</li>
+        <li>Inner joining to <code>dim_scanner</code> and silently dropping the 39 unassigned exams.</li>
+        <li>Aggregating after a join to <code>stg_series</code>, which turns 11,000 exams into 69,039 rows.</li>
+        <li>Inventing an "Unknown scanner" dimension row, which hides a real operational gap.</li>
+        <li>Committing the <code>.duckdb</code> file, or writing the data dictionary from memory instead of from <code>DESCRIBE</code>.</li>
+      </ul>
+    </div>
+
+    <h2 id="stuck">If you get stuck</h2>
+    <ul>
+      <li><strong>Fact has 11,160 rows.</strong> You loaded <code>stg_exams</code> instead of <code>stg_exams_dedup</code>.</li>
+      <li><strong>Fact has 69,039 rows.</strong> You joined series without pre-aggregating. Use the subquery.</li>
+      <li><strong>Scan times are null for completed exams.</strong> <code>started_at</code> or <code>ended_at</code> is missing; check the source row before blaming the cast.</li>
+      <li><strong>Duplicate key error on insert.</strong> A dimension has two rows for one natural key. Count by <code>patient_id</code> or <code>scanner_id</code> to find it.</li>
+      <li><strong>Boolean is always false.</strong> You compared <code>'Y'</code> to a column that already holds a boolean. Inspect the column with <code>DESCRIBE</code>.</li>
+      <li><strong>Rebuild gives different numbers.</strong> Something is non-deterministic: a <code>row_number()</code> without a full tie-break, or a limit without an order.</li>
+    </ul>
+
+    <h2 id="finish">Submission checklist</h2>
+    <ul class="checklist">
+      <li><input type="checkbox" data-task-id="p2-1" id="p2-1"><label for="p2-1">Grain statement written and unchanged since phase 2.</label></li>
+      <li><input type="checkbox" data-task-id="p2-2" id="p2-2"><label for="p2-2">Work done on <code>feat/warehouse</code> and merged with a PR.</label></li>
+      <li><input type="checkbox" data-task-id="p2-3" id="p2-3"><label for="p2-3">Four schemas created with <code>IF NOT EXISTS</code>; re-running does not error.</label></li>
+      <li><input type="checkbox" data-task-id="p2-4" id="p2-4"><label for="p2-4">Staging views match raw row counts: 11,160 exams, 2,600 patients, 8 scanners.</label></li>
+      <li><input type="checkbox" data-task-id="p2-5" id="p2-5"><label for="p2-5">Dedup drops exactly 160 rows and leaves 0 duplicate accessions.</label></li>
+      <li><input type="checkbox" data-task-id="p2-6" id="p2-6"><label for="p2-6">Dimensions built: 1,096 dates, 2,600 patients, 8 scanners, 29 protocols.</label></li>
+      <li><input type="checkbox" data-task-id="p2-7" id="p2-7"><label for="p2-7">Fact table has explicit DDL, a primary key and 11,000 rows.</label></li>
+      <li><input type="checkbox" data-task-id="p2-8" id="p2-8"><label for="p2-8">All six validation checks run, with the 153 exception explained.</label></li>
+      <li><input type="checkbox" data-task-id="p2-9" id="p2-9"><label for="p2-9">Full rebuild from scratch reproduces the same numbers.</label></li>
+      <li><input type="checkbox" data-task-id="p2-10" id="p2-10"><label for="p2-10">Data dictionary covers the fact table and all four dimensions.</label></li>
+      <li><input type="checkbox" data-task-id="p2-11" id="p2-11"><label for="p2-11">One extra dimension added, or one modeling decision written down.</label></li>
+      <li><input type="checkbox" data-task-id="p2-12" id="p2-12"><label for="p2-12"><code>*.duckdb</code> in <code>.gitignore</code> and not committed.</label></li>
+    </ul>
+
+    <h2>Rubric (20 points)</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Criterion</th><th>Points</th><th>What earns full marks</th></tr></thead>
+        <tbody>
+          <tr><td>Model design</td><td>4</td><td>Grain stated, four dimensions, correct cardinality, no attributes duplicated into the fact.</td></tr>
+          <tr><td>Staging quality</td><td>3</td><td>Types fixed once, nulls handled, flags converted, row counts proven unchanged.</td></tr>
+          <tr><td>Deduplication</td><td>3</td><td>Rule keyed on accession, tie-break explained, 160 rows removed with proof.</td></tr>
+          <tr><td>Keys</td><td>3</td><td>Surrogate keys in dimensions, natural keys kept, primary key on the fact table.</td></tr>
+          <tr><td>Load correctness</td><td>4</td><td>11,000 rows, six checks passing, 153 exception measured and documented.</td></tr>
+          <tr><td>Reproducibility</td><td>2</td><td>Build files run in order from an empty database, same results.</td></tr>
+          <tr><td>Documentation</td><td>1</td><td>README plus data dictionary a newcomer can use unaided.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout callout--mri" style="margin-top:40px;">
+      <span class="callout-title">Next</span>
+      <p>You have a warehouse but no scheduler, no incremental load and no reporting layer. Project 3 adds the upsert,
+      the run log, three marts and the tests that guard them.</p>
+      <p style="margin-bottom:0;"><a class="btn btn--primary" href="project-3.html">Open Project 3 →</a> <a class="btn" href="projects.html">All projects</a></p>
+    </div>
+
+  </main>
+</div>
+
+<footer class="footer">
+  <div class="footer-inner">
+    <div>
+      <strong style="color:var(--text);">MRI Ops SQL Bootcamp</strong><br>
+      Synthetic dataset · no protected health information.
+    </div>
+    <nav aria-label="Footer">
+      <a href="index.html">Overview</a>
+      <a href="setup.html">Lab setup</a>
+      <a href="postgres.html">PostgreSQL</a>
+      <a href="week-1.html">Week 1</a>
+      <a href="week-2.html">Week 2</a>
+      <a href="week-3.html">Week 3</a>
+      <a href="week-4.html">Week 4</a>
+      <a href="problems.html">Problems</a>
+      <a href="projects.html">Projects</a>
+      <a href="capstone.html">Capstone</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="assets/js/app.js"></script>
+</body>
+</html>

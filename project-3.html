@@ -1,0 +1,1110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Project 3 — Incremental pipeline and marts | MRI Ops SQL Bootcamp</title>
+<meta name="description" content="Guided project 3: load a late MRI exam feed without duplicates, upsert into a star schema, and build three reporting marts with tests and a run log.">
+<link rel="stylesheet" href="assets/css/styles.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2334e0cf'/%3E%3Ctext x='16' y='22' font-family='monospace' font-size='14' font-weight='bold' text-anchor='middle' fill='%2304121a'%3ESQL%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <a class="brand" href="index.html">
+    <span class="brand-mark">MR</span>
+    <span>MRI Ops SQL Bootcamp<small>4 weeks · data engineering</small></span>
+  </a>
+  <button class="menu-toggle" type="button" aria-expanded="false">Menu</button>
+  <nav class="nav" aria-label="Main">
+    <a href="index.html">Overview</a>
+    <a href="setup.html">Lab setup</a>
+    <a href="postgres.html">Postgres</a>
+    <a href="week-1.html">Week 1</a>
+    <a href="week-2.html">Week 2</a>
+    <a href="week-3.html">Week 3</a>
+    <a href="week-4.html">Week 4</a>
+    <a href="problems.html">Problems</a>
+    <a href="projects.html">Projects</a>
+    <a href="capstone.html">Capstone</a>
+  </nav>
+  <span class="progress-pill" data-scope="page" title="Checklist progress on this page">
+    <span class="ring"></span>
+    <span class="js-progress-label">0%</span>
+  </span>
+</header>
+
+<div class="layout">
+  <aside class="sidebar" aria-label="Project 3 navigation">
+    <div class="side-group">
+      <p class="side-title">Project 3 · pipeline</p>
+      <a class="side-link" href="#overview"><span class="n">0</span> Overview</a>
+      <a class="side-link" href="#step-1"><span class="n">1</span> Repo and branch</a>
+      <a class="side-link" href="#step-2"><span class="n">2</span> The late feed</a>
+      <a class="side-link" href="#step-3"><span class="n">3</span> Dedup and count</a>
+      <a class="side-link" href="#step-4"><span class="n">4</span> Upsert</a>
+      <a class="side-link" href="#step-5"><span class="n">5</span> Utilisation mart</a>
+      <a class="side-link" href="#step-6"><span class="n">6</span> Turnaround mart</a>
+      <a class="side-link" href="#step-7"><span class="n">7</span> Protocol mart</a>
+      <a class="side-link" href="#step-8"><span class="n">8</span> Tests</a>
+      <a class="side-link" href="#step-9"><span class="n">9</span> Run log</a>
+      <a class="side-link" href="#step-10"><span class="n">10</span> Publish</a>
+      <a class="side-link" href="#rubric"><span class="n">M</span> Rubric</a>
+    </div>
+    <div class="side-group">
+      <p class="side-title">Course</p>
+      <a class="side-link" href="setup.html"><span class="n">S</span> Lab setup</a>
+      <a class="side-link" href="project-1.html"><span class="n">P</span> Project 1: EDA</a>
+      <a class="side-link" href="project-2.html"><span class="n">P</span> Project 2: Warehouse</a>
+      <a class="side-link" href="projects.html"><span class="n">P</span> All projects</a>
+      <a class="side-link" href="capstone.html"><span class="n">C</span> Capstone</a>
+    </div>
+  </aside>
+
+  <main id="main" class="content">
+    <div class="page-head" id="overview">
+      <p class="eyebrow">Guided project 3 · 5–6 hours</p>
+      <h1>Incremental pipeline and three marts</h1>
+      <p class="lede">
+        The warehouse is built. Now a late feed arrives with studies from the last three weeks.
+        You will land it, deduplicate it, upsert it without duplicating a single exam,
+        rebuild three marts, prove the numbers with tests, and log the run.
+      </p>
+      <div class="meta-chips">
+        <span class="chip"><strong>10</strong> steps</span>
+        <span class="chip"><strong>3</strong> marts</span>
+        <span class="chip"><strong>8+</strong> tests</span>
+        <span class="chip"><strong>1</strong> run log</span>
+        <span class="chip">Engine: <strong>DuckDB</strong></span>
+      </div>
+      <p class="small muted" style="margin-top:16px;">
+        Prerequisites: finish Week 2 (staging and star schema) and Week 3 Day 2 (gaps and islands).
+        Your lab must already contain <code>wh.fact_exam</code> with 11,000 rows and <code>marts.*</code>.
+      </p>
+      <button class="btn btn--ghost sidebar-toggle" type="button" aria-expanded="false" style="margin-top:10px;">Show project menu</button>
+    </div>
+
+    <div class="callout callout--mri">
+      <span class="callout-title">What you build</span>
+      <p>A pipeline a department could actually run every night: land the feed, deduplicate on the business key,
+      upsert into the warehouse, rebuild the marts, run the tests, write the run log. Same input, same output, every time.</p>
+    </div>
+
+    <div class="diagram">raw.exams_incremental   (465 rows)
+        |
+        v
+staging.stg_exams_incremental   clean types, add keys
+        |
+        v
+incoming_dedup   one row per accession   (452 rows)
+        |
+        v
+wh.fact_exam   INSERT ... ON CONFLICT (exam_id) DO UPDATE
+        |
+        +--> marts.scanner_utilization_monthly
+        +--> marts.report_tat_monthly
+        +--> marts.protocol_performance
+        |
+        v
+sql/40_tests.sql   zero bad rows required
+        |
+        v
+raw.pipeline_run_log   one row per run</div>
+
+    <h3>Before you start</h3>
+    <ul>
+      <li>Your <code>mri_ops.duckdb</code> holds <code>11,000</code> rows in <code>wh.fact_exam</code>.</li>
+      <li><code>raw.exams_incremental</code> holds <code>465</code> rows, scheduled <code>2026-06-08</code> to <code>2026-06-30</code>.</li>
+      <li>You have the files from Weeks 2 to 4 in one repository.</li>
+    </ul>
+    <div class="code code--sql">
+      <div class="code-head"><span class="lang">sql</span><span>confirm the starting point</span></div>
+      <pre><code>SELECT
+    (SELECT count(*) FROM wh.fact_exam)            AS fact_rows,
+    (SELECT count(*) FROM raw.exams_incremental)   AS feed_rows,
+    (SELECT min(scheduled_at) FROM raw.exams_incremental) AS feed_start,
+    (SELECT max(scheduled_at) FROM raw.exams_incremental) AS feed_end;</code></pre>
+    </div>
+    <div class="table-wrap">
+      <table class="results">
+        <thead><tr><th>fact_rows</th><th>feed_rows</th><th>feed_start</th><th>feed_end</th></tr></thead>
+        <tbody><tr><td>11000</td><td>465</td><td>2026-06-08 07:00:00</td><td>2026-06-30 17:40:00</td></tr></tbody>
+      </table>
+    </div>
+
+    <!-- ============================================================ STEP 1 -->
+    <section class="day" id="step-1">
+      <div class="day-head">
+        <span class="day-badge">Step 1</span>
+        <span class="badge">Repo</span>
+        <span class="small muted">20 min</span>
+      </div>
+      <h2>Create the project folder and a feature branch</h2>
+      <p class="day-goal"><b>Goal:</b> give the project its own folder, numbered SQL files, and a branch so <code>main</code> keeps working.</p>
+
+      <p>Numbered folders make the run order obvious. Anyone who opens the repo can see which file runs first. That is the whole idea behind orchestration, before you ever install a scheduler.</p>
+
+      <div class="diagram">project-03-pipeline/
+  sql/
+    00_setup/
+      01_create_schema.sql
+      02_load_raw.sql
+    10_staging/
+      10_build_staging.sql
+    20_warehouse/
+      20_build_warehouse.sql
+    30_marts/
+      30_build_marts.sql
+    40_tests/
+      40_tests.sql
+    50_incremental/
+      50_incremental_load.sql
+  scripts/
+    run_all.sh
+    run_all.ps1
+  README.md</div>
+
+      <div class="code">
+        <div class="code-head"><span class="lang">bash</span><span>create the folder and branch</span></div>
+        <pre><code>mkdir -p project-03-pipeline/sql/{00_setup,10_staging,20_warehouse,30_marts,40_tests,50_incremental}
+mkdir -p project-03-pipeline/scripts
+
+git switch -c feature/incremental-load
+git status</code></pre>
+      </div>
+      <p class="small muted">
+        On Windows PowerShell, <code>mkdir</code> works with forward slashes too. If brace expansion fails, run one
+        <code>mkdir</code> per folder. Everything else is identical.
+      </p>
+
+      <div class="callout callout--tip">
+        <span class="callout-title">Copy, do not rewrite</span>
+        <p>Copy your Week 2 and Week 3 files into <code>project-03-pipeline/sql/</code>. This project is about the incremental step and the marts.
+        Retyping the warehouse build teaches you nothing new and adds typos.</p>
+      </div>
+
+      <h3>Checkpoint</h3>
+      <ul class="checklist">
+        <li><input type="checkbox" data-task-id="p3-s1-1" id="p3-s1-1"><label for="p3-s1-1">The folder tree exists with five numbered subfolders.</label></li>
+        <li><input type="checkbox" data-task-id="p3-s1-2" id="p3-s1-2"><label for="p3-s1-2">I am on a feature branch, not on <code>main</code>.</label></li>
+        <li><input type="checkbox" data-task-id="p3-s1-3" id="p3-s1-3"><label for="p3-s1-3">Week 2 and Week 3 SQL files are copied in and still run.</label></li>
+      </ul>
+    </section>
+
+    <!-- ============================================================ STEP 2 -->
+    <section class="day" id="step-2">
+      <div class="day-head">
+        <span class="day-badge">Step 2</span>
+        <span class="badge">Land</span>
+        <span class="small muted">30 min</span>
+      </div>
+      <h2>Land the late feed and set a watermark</h2>
+      <p class="day-goal"><b>Goal:</b> clean the incoming rows and pick a watermark column, so the next run knows where to start.</p>
+
+      <p>A watermark is a stored high point. The next run reads only rows newer than the watermark. Without one, every run reads the whole feed, and the pipeline gets slower every month.</p>
+
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>staging the late feed</span></div>
+        <pre><code>CREATE OR REPLACE VIEW staging.stg_exams_incremental AS
+SELECT
+    exam_id,
+    trim(accession)                                  AS accession,
+    patient_id,
+    scanner_id,
+    protocol_id,
+    site_id,
+    scheduled_at,
+    arrived_at,
+    started_at,
+    ended_at,
+    lower(trim(status))                              AS status,
+    trim(priority)                                   AS priority,
+    scheduled_by,
+    CAST(trim(ingested_at) AS TIMESTAMP)             AS ingested_at,
+    trim(body_part)                                  AS body_part,
+    date_diff('minute', scheduled_at, started_at)    AS wait_minutes,
+    date_diff('minute', started_at, ended_at)        AS scan_minutes
+FROM raw.exams_incremental;</code></pre>
+      </div>
+
+      <p>Now look at the watermark. The RIS writes <code>ingested_at</code> when the row reaches the interface. The highest value tells you how far the feed has been read.</p>
+
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>watermark and late arrivals</span></div>
+        <pre><code>-- High point of the feed
+SELECT max(ingested_at) AS watermark
+FROM staging.stg_exams_incremental;
+
+-- Late arrivals: ingested more than 1 day after the exam was scheduled.
+-- These are studies the interface sent late, and they are exactly why you upsert.
+SELECT
+    count(*) AS late_rows,
+    min(ingested_at) AS first_late,
+    max(ingested_at) AS last_late
+FROM staging.stg_exams_incremental
+WHERE ingested_at &gt; scheduled_at + INTERVAL 1 DAY;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>watermark</th><th>late_rows</th><th>first_late</th><th>last_late</th></tr></thead>
+          <tbody><tr><td>2026-07-01 03:00:00</td><td>12</td><td>2026-07-01 03:00:00</td><td>2026-07-01 03:00:00</td></tr></tbody>
+        </table>
+      </div>
+      <p>
+        The watermark is <code>2026-07-01 03:00:00</code>, one day after the last exam. Real interfaces are not
+        instant: a study scanned on 30 June can land on 1 July. Twelve rows show that delay, and every one of them
+        arrived in the same overnight batch.
+      </p>
+      <div class="callout callout--warn">
+        <span class="callout-title">Never assume "newer than the last exam"</span>
+        <p>If you set the watermark from <code>max(scheduled_at)</code>, you drop every row that arrives late.
+        Set it from the load timestamp, and keep a safety window of a few days. Late-arriving exams are normal in imaging:
+        a patient is added to the worklist after the scanner is already booked.</p>
+      </div>
+
+      <h3>Checkpoint</h3>
+      <ul class="checklist">
+        <li><input type="checkbox" data-task-id="p3-s2-1" id="p3-s2-1"><label for="p3-s2-1">The staging view returns 465 rows.</label></li>
+        <li><input type="checkbox" data-task-id="p3-s2-2" id="p3-s2-2"><label for="p3-s2-2">I can say in one sentence why <code>ingested_at</code> beats <code>scheduled_at</code> as a watermark.</label></li>
+      </ul>
+    </section>
+
+    <!-- ============================================================ STEP 3 -->
+    <section class="day" id="step-3">
+      <div class="day-head">
+        <span class="day-badge">Step 3</span>
+        <span class="badge">Dedup</span>
+        <span class="small muted">45 min</span>
+      </div>
+      <h2>Deduplicate on the business key, then count before you write</h2>
+      <p class="day-goal"><b>Goal:</b> turn 465 feed rows into one row per accession, and prove how many are new and how many are updates.</p>
+
+      <p>This step is the whole project. Everything else is bookkeeping around it.</p>
+
+      <p><strong>The trap.</strong> The feed has 465 rows but only 452 distinct accessions. The 13 extra rows are a second copy of a study that is already in the warehouse, sent with a different <code>exam_id</code> by the second source system. If your load keys on <code>exam_id</code> alone, you insert 13 duplicate studies and every downstream count grows.</p>
+
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>shape the feed like the fact table, then dedup</span></div>
+        <pre><code>CREATE OR REPLACE TEMP TABLE incoming AS
+SELECT
+    e.exam_id,
+    e.accession,
+    p.patient_key,
+    sc.scanner_key,
+    pr.protocol_key,
+    CAST(strftime(e.scheduled_at, '%Y%m%d') AS INTEGER) AS scheduled_date_key,
+    e.site_id,
+    e.status,
+    e.priority,
+    e.body_part,
+    e.scheduled_at,
+    e.started_at,
+    e.ended_at,
+    e.ingested_at,
+    e.wait_minutes,
+    e.scan_minutes,
+    pr.requires_contrast,
+    CASE WHEN e.status = 'completed' THEN 1 ELSE 0 END AS is_completed,
+    CASE WHEN e.status = 'no-show' THEN 1 ELSE 0 END  AS is_no_show,
+    CASE WHEN e.status = 'cancelled' THEN 1 ELSE 0 END AS is_cancelled,
+    r.tat_minutes,
+    r.report_status,
+    0 AS series_count,
+    0 AS instance_count,
+    NULL::INTEGER AS injection_id,
+    NULL::DECIMAL(4,1) AS volume_ml,
+    NULL::VARCHAR AS agent
+FROM staging.stg_exams_incremental e
+LEFT JOIN wh.dim_patient  p  ON p.patient_id  = e.patient_id
+LEFT JOIN wh.dim_scanner  sc ON sc.scanner_id = e.scanner_id
+LEFT JOIN wh.dim_protocol pr ON pr.protocol_id = e.protocol_id
+LEFT JOIN staging.stg_reports r ON r.exam_id = e.exam_id;
+
+CREATE OR REPLACE TEMP TABLE incoming_dedup AS
+SELECT * EXCLUDE (rn)
+FROM (
+    SELECT *,
+           row_number() OVER (PARTITION BY accession ORDER BY ingested_at DESC, exam_id DESC) AS rn
+    FROM incoming
+) ranked
+WHERE rn = 1;</code></pre>
+      </div>
+
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>count new and existing before any write</span></div>
+        <pre><code>SELECT
+    (SELECT count(*) FROM incoming)       AS feed_rows,
+    (SELECT count(*) FROM incoming_dedup) AS dedup_rows,
+    (SELECT count(*) FROM incoming_dedup i
+       WHERE EXISTS (SELECT 1 FROM wh.fact_exam f WHERE f.exam_id = i.exam_id))     AS existing_rows,
+    (SELECT count(*) FROM incoming_dedup i
+       WHERE NOT EXISTS (SELECT 1 FROM wh.fact_exam f WHERE f.exam_id = i.exam_id)) AS new_rows,
+    (SELECT count(*) FROM incoming_dedup i
+       WHERE NOT EXISTS (SELECT 1 FROM wh.fact_exam f WHERE f.accession = i.accession)) AS new_studies;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>feed_rows</th><th>dedup_rows</th><th>existing_rows</th><th>new_rows</th><th>new_studies</th></tr></thead>
+          <tbody><tr><td>465</td><td>452</td><td>452</td><td>0</td><td>0</td></tr></tbody>
+        </table>
+      </div>
+
+      <p>Read the result carefully, because it is not what most people expect:</p>
+      <ul>
+        <li><strong>465 rows become 452.</strong> The 13 extra rows were duplicate copies of the same accessions.</li>
+        <li><strong>0 new studies.</strong> Every accession in the feed is already in the warehouse. This feed is an update, not new business.</li>
+        <li><strong>452 updates.</strong> These rows will refresh status, timestamps, TAT and report status.</li>
+      </ul>
+      <p>That is why the write is an upsert and not an insert. An insert would add 13 duplicate accessions and 452 zero-value duplicates on top.</p>
+
+      <div class="callout callout--danger">
+        <span class="callout-title">Prove the trap yourself</span>
+        <p>Count what an <code>exam_id</code>-only load would do, without writing anything yet.</p>
+        <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>-- Rows whose exam_id is unknown to the warehouse: these would be INSERTed.
+SELECT count(*) AS rows_an_exam_id_upsert_would_add
+FROM raw.exams_incremental i
+WHERE NOT EXISTS (SELECT 1 FROM wh.fact_exam f WHERE f.exam_id = i.exam_id);
+
+-- And how many of those accessions already exist? All of them.
+SELECT count(*) AS rows, count(DISTINCT i.accession) AS accessions_already_in_warehouse
+FROM raw.exams_incremental i
+WHERE NOT EXISTS (SELECT 1 FROM wh.fact_exam f WHERE f.exam_id = i.exam_id)
+  AND EXISTS     (SELECT 1 FROM wh.fact_exam f WHERE f.accession = i.accession);</code></pre></div>
+        <p>
+          The first query returns <strong>13</strong>, the second returns <strong>13 rows and 13 accessions</strong>.
+          So an upsert keyed on <code>exam_id</code> would leave the table at 11,013 rows with 13 duplicate accessions.
+          Every count built on top of it would then be wrong by 13 studies.
+        </p>
+      </div>
+
+      <h3>Checkpoint</h3>
+      <ul class="checklist">
+        <li><input type="checkbox" data-task-id="p3-s3-1" id="p3-s3-1"><label for="p3-s3-1">Dedup gives 452 rows from 465.</label></li>
+        <li><input type="checkbox" data-task-id="p3-s3-2" id="p3-s3-2"><label for="p3-s3-2">I counted new and existing rows before writing anything.</label></li>
+        <li><input type="checkbox" data-task-id="p3-s3-3" id="p3-s3-3"><label for="p3-s3-3">I can explain why the business key is <code>accession</code>, not <code>exam_id</code>.</label></li>
+      </ul>
+    </section>
+
+    <!-- ============================================================ STEP 4 -->
+    <section class="day" id="step-4">
+      <div class="day-head">
+        <span class="day-badge">Step 4</span>
+        <span class="badge">Upsert</span>
+        <span class="small muted">45 min</span>
+      </div>
+      <h2>Upsert and prove idempotency</h2>
+      <p class="day-goal"><b>Goal:</b> write the feed into the fact table twice and get the same row count both times.</p>
+
+      <p>The fact table has a primary key on <code>exam_id</code>. That key is what makes <code>ON CONFLICT</code> possible: DuckDB updates the existing row instead of inserting a second one.</p>
+
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>the upsert, with an explicit column list</span></div>
+        <pre><code>INSERT INTO wh.fact_exam (
+    exam_id, accession, patient_key, scanner_key, protocol_key, scheduled_date_key, site_id,
+    status, priority, body_part, scheduled_at, started_at, ended_at, wait_minutes, scan_minutes,
+    requires_contrast, is_completed, is_no_show, is_cancelled, tat_minutes, report_status,
+    series_count, instance_count, injection_id, volume_ml, agent
+)
+SELECT
+    exam_id, accession, patient_key, scanner_key, protocol_key, scheduled_date_key, site_id,
+    status, priority, body_part, scheduled_at, started_at, ended_at, wait_minutes, scan_minutes,
+    requires_contrast, is_completed, is_no_show, is_cancelled, tat_minutes, report_status,
+    series_count, instance_count, injection_id, volume_ml, agent
+FROM incoming_dedup
+ON CONFLICT (exam_id) DO UPDATE SET
+    status        = excluded.status,
+    priority      = excluded.priority,
+    started_at    = excluded.started_at,
+    ended_at      = excluded.ended_at,
+    wait_minutes  = excluded.wait_minutes,
+    scan_minutes  = excluded.scan_minutes,
+    tat_minutes   = excluded.tat_minutes,
+    report_status = excluded.report_status;</code></pre>
+      </div>
+
+      <div class="callout callout--tip">
+        <span class="callout-title">Why list 26 column names twice?</span>
+        <p>Because <code>INSERT INTO ... SELECT *</code> breaks the moment either side gains a column.
+        Here the dedup step adds an <code>rn</code> helper column, so <code>SELECT *</code> would try to write 27 values
+        into a 26-column table and fail. An explicit list is boring, and it is why the pipeline survives its next change.</p>
+      </div>
+
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>idempotency check, run after every load</span></div>
+        <pre><code>SELECT
+    (SELECT count(*) FROM wh.fact_exam)                   AS fact_rows,
+    (SELECT count(DISTINCT accession) FROM wh.fact_exam)  AS accessions,
+    (SELECT count(*) FROM wh.fact_exam)
+      - (SELECT count(DISTINCT accession) FROM wh.fact_exam) AS duplicate_accessions;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>run</th><th>fact_rows</th><th>accessions</th><th>duplicate_accessions</th></tr></thead>
+          <tbody>
+            <tr><td>before</td><td>11,000</td><td>11,000</td><td>0</td></tr>
+            <tr><td>after load 1</td><td>11,000</td><td>11,000</td><td>0</td></tr>
+            <tr><td>after load 2</td><td>11,000</td><td>11,000</td><td>0</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        The row count does not move, because this feed contains updates only. If the feed did contain a new study,
+        the count would rise by exactly the number of new accessions, and still with zero duplicates.
+        That is the property to aim for: <strong>the result depends on the input, never on how many times you ran it</strong>.
+      </p>
+
+      <div class="callout callout--warn">
+        <span class="callout-title">Upsert is not a licence to skip dedup</span>
+        <p><code>ON CONFLICT (exam_id)</code> protects the primary key. It cannot protect the business key.
+        Two rows with the same accession and different exam ids both pass the conflict check, which is exactly how
+        13 duplicates got in during the naive test.</p>
+      </div>
+
+      <h3>Checkpoint</h3>
+      <ul class="checklist">
+        <li><input type="checkbox" data-task-id="p3-s4-1" id="p3-s4-1"><label for="p3-s4-1">The upsert runs without a column-count error.</label></li>
+        <li><input type="checkbox" data-task-id="p3-s4-2" id="p3-s4-2"><label for="p3-s4-2">Fact rows are still 11,000 with 0 duplicate accessions after two runs.</label></li>
+        <li><input type="checkbox" data-task-id="p3-s4-3" id="p3-s4-3"><label for="p3-s4-3">I can explain the difference between the primary key and the business key.</label></li>
+      </ul>
+    </section>
+
+    <!-- ============================================================ STEP 5 -->
+    <section class="day" id="step-5">
+      <div class="day-head">
+        <span class="day-badge">Step 5</span>
+        <span class="badge">Mart 1</span>
+        <span class="small muted">45 min</span>
+      </div>
+      <h2>Mart 1: scanner utilisation by month</h2>
+      <p class="day-goal"><b>Goal:</b> turn exam minutes into a percentage of bookable room time, with the capacity assumption written down.</p>
+
+      <p>Utilisation needs two numbers: the minutes the room spent scanning, and the minutes the room was available to scan. The first comes from facts. The second is an assumption you must state.</p>
+
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>the capacity model</span></div>
+        <pre><code>-- Capacity model: 10 bookable hours per weekday per room = 600 minutes.
+-- Weekends are excluded by dim_date, so the denominator is real calendar weekdays.
+SELECT year_month, count(*) AS weekdays, count(*) * 600 AS capacity_minutes_per_room
+FROM wh.dim_date
+WHERE is_weekend = FALSE
+  AND full_date BETWEEN DATE '2025-01-01' AND DATE '2026-06-30'
+GROUP BY year_month
+ORDER BY year_month
+LIMIT 3;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>year_month</th><th>weekdays</th><th>capacity_minutes_per_room</th></tr></thead>
+          <tbody>
+            <tr><td>2025-01</td><td>23</td><td>13,800</td></tr>
+            <tr><td>2025-02</td><td>20</td><td>12,000</td></tr>
+            <tr><td>2025-03</td><td>21</td><td>12,600</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>mart 1: utilisation, with and without downtime</span></div>
+        <pre><code>CREATE OR REPLACE TABLE marts.scanner_utilization_monthly AS
+WITH capacity AS (
+    SELECT d.year_month, sc.scanner_key, count(*) * 600 AS capacity_minutes
+    FROM wh.dim_date d
+    CROSS JOIN wh.dim_scanner sc
+    WHERE d.is_weekend = FALSE
+      AND d.full_date BETWEEN DATE '2025-01-01' AND DATE '2026-06-30'
+    GROUP BY 1, 2
+),
+scan_time AS (
+    SELECT strftime(f.scheduled_at, '%Y-%m') AS year_month, f.scanner_key,
+           count(*) AS exams,
+           sum(f.is_completed) AS completed_exams,
+           sum(CASE WHEN f.is_completed = 1 THEN f.scan_minutes ELSE 0 END) AS scan_minutes
+    FROM wh.fact_exam f
+    GROUP BY 1, 2
+),
+downtime AS (
+    SELECT strftime(e.started_at, '%Y-%m') AS year_month, sc.scanner_key,
+           sum(e.minutes_down) AS downtime_minutes
+    FROM staging.stg_events e
+    JOIN wh.dim_scanner sc USING (scanner_id)
+    GROUP BY 1, 2
+)
+SELECT
+    c.year_month,
+    sc.scanner_key,
+    sc.scanner_label,
+    sc.site_name,
+    coalesce(st.exams, 0)            AS exams,
+    coalesce(st.completed_exams, 0)  AS completed_exams,
+    coalesce(st.scan_minutes, 0)     AS scan_minutes,
+    c.capacity_minutes,
+    coalesce(dt.downtime_minutes, 0) AS downtime_minutes,
+    round(100.0 * coalesce(st.scan_minutes, 0) / c.capacity_minutes, 1) AS utilization_pct,
+    round(100.0 * coalesce(st.scan_minutes, 0)
+          / nullif(c.capacity_minutes - coalesce(dt.downtime_minutes, 0), 0), 1) AS utilization_of_available_pct
+FROM capacity c
+JOIN wh.dim_scanner sc ON sc.scanner_key = c.scanner_key
+LEFT JOIN scan_time st ON st.year_month = c.year_month AND st.scanner_key = c.scanner_key
+LEFT JOIN downtime dt  ON dt.year_month = c.year_month AND dt.scanner_key = c.scanner_key;</code></pre>
+      </div>
+
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>check it with March 2025</span></div>
+        <pre><code>SELECT scanner_label, exams, scan_minutes, downtime_minutes, utilization_pct
+FROM marts.scanner_utilization_monthly
+WHERE year_month = '2025-03'
+ORDER BY utilization_pct DESC;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>scanner_label</th><th>exams</th><th>scan_minutes</th><th>downtime_minutes</th><th>utilization_pct</th></tr></thead>
+          <tbody>
+            <tr><td>MR-101 Siemens MAGNETOM Vida (3.0T)</td><td>120</td><td>5,806</td><td>671</td><td>46.1</td></tr>
+            <tr><td>MR-105 GE SIGNA Voyager (3.0T)</td><td>100</td><td>4,922</td><td>561</td><td>39.1</td></tr>
+            <tr><td>MR-102 GE SIGNA Premier (3.0T)</td><td>93</td><td>4,197</td><td>375</td><td>33.3</td></tr>
+            <tr><td>MR-104 Philips Ingenia Ambition (1.5T)</td><td>76</td><td>3,972</td><td>55</td><td>31.5</td></tr>
+            <tr><td>MR-106 Siemens MAGNETOM Sola (1.5T)</td><td>64</td><td>3,572</td><td>103</td><td>28.3</td></tr>
+            <tr><td>MR-103 Siemens MAGNETOM Altea (1.5T)</td><td>53</td><td>2,908</td><td>229</td><td>23.1</td></tr>
+            <tr><td>MR-107 Canon Vantage Elan (1.5T)</td><td>44</td><td>2,379</td><td>324</td><td>18.9</td></tr>
+            <tr><td>MR-108 Siemens MAGNETOM Vida (3.0T)</td><td>44</td><td>2,002</td><td>855</td><td>15.9</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Across all 144 room-months the mean utilisation is <strong>29.7%</strong>, the lowest month is <strong>14.8%</strong>
+        and the highest is <strong>53.5%</strong>. The 3T rooms work hardest. MR-108, installed in 2024, is the newest
+        and least used room in the fleet.
+      </p>
+      <div class="callout callout--mri">
+        <span class="callout-title">Say the assumption out loud</span>
+        <p>600 bookable minutes per weekday ignores lunch, cleaning between patients with contrast, and urgent add-ons.
+        Change the constant and every number moves. That is fine, as long as the README states the number and a
+        manager can argue with it. An unstated assumption is the real error.</p>
+      </div>
+
+      <h3>Checkpoint</h3>
+      <ul class="checklist">
+        <li><input type="checkbox" data-task-id="p3-s5-1" id="p3-s5-1"><label for="p3-s5-1">My March 2025 numbers match the table above.</label></li>
+        <li><input type="checkbox" data-task-id="p3-s5-2" id="p3-s5-2"><label for="p3-s5-2">The mart has 144 room-month rows (8 rooms × 18 months).</label></li>
+        <li><input type="checkbox" data-task-id="p3-s5-3" id="p3-s5-3"><label for="p3-s5-3">My README states the 600-minute capacity assumption.</label></li>
+      </ul>
+    </section>
+
+    <!-- ============================================================ STEP 6 -->
+    <section class="day" id="step-6">
+      <div class="day-head">
+        <span class="day-badge">Step 6</span>
+        <span class="badge">Mart 2</span>
+        <span class="small muted">40 min</span>
+      </div>
+      <h2>Mart 2: report turnaround by month, priority and body part</h2>
+      <p class="day-goal"><b>Goal:</b> report the median and the 90th percentile, never just the mean, and count the share signed within an hour.</p>
+
+      <p>Turnaround time is dictation start to signed report. Radiology managers watch two numbers: the median, which is the normal day, and the p90, which is the day that generates complaints.</p>
+
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>mart 2</span></div>
+        <pre><code>CREATE OR REPLACE TABLE marts.report_tat_monthly AS
+SELECT
+    strftime(f.scheduled_at, '%Y-%m')                      AS year_month,
+    f.priority,
+    f.body_part,
+    count(*)                                               AS reports,
+    round(avg(f.tat_minutes), 1)                           AS avg_tat_minutes,
+    round(quantile_cont(f.tat_minutes, 0.5), 1)            AS median_tat_minutes,
+    round(quantile_cont(f.tat_minutes, 0.9), 1)            AS p90_tat_minutes,
+    sum(CASE WHEN f.tat_minutes &lt;= 60 THEN 1 ELSE 0 END)   AS reports_within_60_min,
+    round(100.0 * sum(CASE WHEN f.tat_minutes &lt;= 60 THEN 1 ELSE 0 END)
+          / nullif(count(*), 0), 1)                        AS pct_within_60_min
+FROM wh.fact_exam f
+WHERE f.tat_minutes IS NOT NULL
+GROUP BY 1, 2, 3;</code></pre>
+      </div>
+
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>validate against the fact table</span></div>
+        <pre><code>SELECT
+    priority,
+    count(*)                                                  AS reports,
+    round(quantile_cont(tat_minutes, 0.5), 1)                 AS median_tat,
+    round(quantile_cont(tat_minutes, 0.9), 1)                 AS p90_tat,
+    round(100.0 * sum(CASE WHEN tat_minutes &lt;= 60 THEN 1 ELSE 0 END)
+          / count(*), 1)                                      AS pct_within_60
+FROM wh.fact_exam
+WHERE tat_minutes IS NOT NULL
+GROUP BY priority
+ORDER BY priority;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>priority</th><th>reports</th><th>median_tat</th><th>p90_tat</th><th>pct_within_60</th></tr></thead>
+          <tbody>
+            <tr><td>Routine</td><td>8,939</td><td>148</td><td>239</td><td>13.4</td></tr>
+            <tr><td>STAT</td><td>334</td><td>31</td><td>96</td><td>76.9</td></tr>
+            <tr><td>Urgent</td><td>1,152</td><td>144</td><td>237</td><td>15.5</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        STAT works: median 31 minutes, 77% signed within an hour. The problem is Urgent. It behaves almost exactly like
+        Routine, at 144 minutes median. Either the priority flag is not driving the reading queue, or the data is wrong.
+        That sentence, backed by a number, is what a project README is for.
+      </p>
+      <div class="callout callout--warn">
+        <span class="callout-title">Three quartiles beat one average</span>
+        <p>Overall the median is 143 minutes and the p90 is 238. If you report only the mean of 167.8, you describe
+        nobody: no report is signed at 167.8 minutes. Percentiles describe the distribution, and distributions are
+        what operations staff feel.</p>
+      </div>
+
+      <h3>Checkpoint</h3>
+      <ul class="checklist">
+        <li><input type="checkbox" data-task-id="p3-s6-1" id="p3-s6-1"><label for="p3-s6-1">My priority table matches the one above.</label></li>
+        <li><input type="checkbox" data-task-id="p3-s6-2" id="p3-s6-2"><label for="p3-s6-2">The mart excludes rows with no report instead of treating them as zero.</label></li>
+        <li><input type="checkbox" data-task-id="p3-s6-3" id="p3-s6-3"><label for="p3-s6-3">I wrote one sentence about the Urgent finding.</label></li>
+      </ul>
+    </section>
+
+    <!-- ============================================================ STEP 7 -->
+    <section class="day" id="step-7">
+      <div class="day-head">
+        <span class="day-badge">Step 7</span>
+        <span class="badge">Mart 3</span>
+        <span class="small muted">40 min</span>
+      </div>
+      <h2>Mart 3: protocol performance</h2>
+      <p class="day-goal"><b>Goal:</b> show which protocols overrun their slot, and which ones patients abandon.</p>
+
+      <p>Planned time lives at sequence level in the protocol library. Actual time is a study-level fact, because one study books several sequences. Keep that difference visible instead of pretending one number is the other.</p>
+
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>mart 3</span></div>
+        <pre><code>CREATE OR REPLACE TABLE marts.protocol_performance AS
+SELECT
+    f.protocol_key,
+    p.protocol_name,
+    p.body_part,
+    p.requires_contrast,
+    p.sequence_label,
+    p.acquisition_min                                     AS sequence_minutes,
+    count(*)                                              AS exams,
+    sum(f.is_completed)                                   AS completed_exams,
+    round(avg(CASE WHEN f.is_completed = 1 THEN f.scan_minutes END), 1) AS avg_scan_minutes,
+    round(quantile_cont(CASE WHEN f.is_completed = 1 THEN f.scan_minutes END, 0.9), 0) AS p90_scan_minutes,
+    round(avg(CASE WHEN f.is_completed = 1 THEN f.series_count END), 1) AS avg_series,
+    round(100.0 * sum(f.is_cancelled + f.is_no_show) / nullif(count(*), 0), 1) AS attrition_pct
+FROM wh.fact_exam f
+JOIN wh.dim_protocol p ON p.protocol_key = f.protocol_key
+GROUP BY 1, 2, 3, 4, 5, 6;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>protocol_name</th><th>exams</th><th>avg_scan_minutes</th><th>p90_scan_minutes</th><th>avg_series</th><th>attrition_pct</th></tr></thead>
+          <tbody>
+            <tr><td>MRI L-Spine WO Contrast</td><td>628</td><td>42.7</td><td>54</td><td>6.5</td><td>4.3</td></tr>
+            <tr><td>MRI Pituitary WO/W Contrast</td><td>614</td><td>43.2</td><td>55</td><td>6.4</td><td>3.3</td></tr>
+            <tr><td>MRCP</td><td>604</td><td>62.1</td><td>76</td><td>6.4</td><td>4.3</td></tr>
+            <tr><td>MRI Abdomen WO/W Contrast</td><td>596</td><td>61.8</td><td>77</td><td>6.4</td><td>3.9</td></tr>
+            <tr><td>MRI L-Spine W/WO Contrast</td><td>595</td><td>43.0</td><td>55</td><td>6.5</td><td>4.5</td></tr>
+            <tr><td>MRI C-Spine</td><td>595</td><td>42.1</td><td>54</td><td>6.5</td><td>4.0</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Two families of answer. Spine studies average about 43 minutes with a p90 near 55. Body studies (MRCP, abdomen)
+        average over 60 minutes with a p90 near 77. A 60-minute slot fits a spine study most days and fails on the body
+        studies most days. That is a scheduling decision, made from a query.
+      </p>
+      <p>
+        Attrition is the other half. The highest is <strong>MRI Shoulder Arthrogram at 5.4%</strong> — the study needs an
+        intra-articular injection, so it is no surprise that some patients do not attend. The lowest are the short,
+        routine studies. Link attrition to preparation burden in your README.
+      </p>
+
+      <h3>Checkpoint</h3>
+      <ul class="checklist">
+        <li><input type="checkbox" data-task-id="p3-s7-1" id="p3-s7-1"><label for="p3-s7-1">The mart returns 29 rows, one per protocol.</label></li>
+        <li><input type="checkbox" data-task-id="p3-s7-2" id="p3-s7-2"><label for="p3-s7-2">I named the protocol with the highest attrition.</label></li>
+        <li><input type="checkbox" data-task-id="p3-s7-3" id="p3-s7-3"><label for="p3-s7-3">I can explain why sequence minutes and study minutes are different numbers.</label></li>
+      </ul>
+    </section>
+
+    <!-- ============================================================ STEP 8 -->
+    <section class="day" id="step-8">
+      <div class="day-head">
+        <span class="day-badge">Step 8</span>
+        <span class="badge">Tests</span>
+        <span class="small muted">50 min</span>
+      </div>
+      <h2>Eight tests that fail loudly</h2>
+      <p class="day-goal"><b>Goal:</b> write tests that return the bad rows. Zero rows means the load is trustworthy.</p>
+
+      <p>A test that returns zero rows is a pass. A test that returns rows is a failure, and the rows tell you what broke. Never write a test that returns a boolean you then ignore.</p>
+
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>sql/40_tests.sql, eight core tests</span></div>
+        <pre><code>-- 1. Uniqueness on the business key. Expect zero rows.
+SELECT accession, count(*) AS rows
+FROM wh.fact_exam
+GROUP BY accession
+HAVING count(*) &gt; 1;
+
+-- 2. Required keys present. Expect 0.
+SELECT count(*) AS missing_keys
+FROM wh.fact_exam
+WHERE exam_id IS NULL OR protocol_key IS NULL OR scheduled_date_key IS NULL;
+
+-- 3. Referential integrity to the patient dimension. Expect 0.
+SELECT count(*) AS orphan_facts
+FROM wh.fact_exam f
+LEFT JOIN wh.dim_patient p ON p.patient_key = f.patient_key
+WHERE f.patient_key IS NOT NULL AND p.patient_key IS NULL;
+
+-- 4. Accepted status values only. Expect zero rows.
+SELECT status, count(*) AS rows
+FROM wh.fact_exam
+WHERE status NOT IN ('completed', 'cancelled', 'no-show')
+GROUP BY status;
+
+-- 5. Duration inside a sane range. Expect 0.
+SELECT count(*) AS bad_durations
+FROM wh.fact_exam
+WHERE scan_minutes IS NOT NULL
+  AND (scan_minutes &lt; 0 OR scan_minutes &gt; 240);
+
+-- 6. Row count reconciliation. Expect difference = 0.
+SELECT
+    (SELECT count(*) FROM staging.stg_exams_dedup)                          AS staging_rows,
+    (SELECT count(*) FROM wh.fact_exam)                                     AS fact_rows,
+    (SELECT count(*) FROM staging.stg_exams_dedup)
+      - (SELECT count(*) FROM wh.fact_exam)                                 AS difference;
+
+-- 7. Freshness. Expect days_old &lt;= 2 at load time.
+SELECT max(scheduled_at) AS newest_exam,
+       date_diff('day', max(scheduled_at), DATE '2026-07-02') AS days_old
+FROM wh.fact_exam;
+
+-- 8. Completeness with a known tolerance. 153 is the accepted backlog today.
+SELECT count(*) AS completed_without_report
+FROM wh.fact_exam
+WHERE status = 'completed' AND tat_minutes IS NULL;</code></pre>
+      </div>
+
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>#</th><th>Test</th><th>Current result</th><th>Pass</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>Duplicate accession</td><td>0 rows</td><td>pass</td></tr>
+            <tr><td>2</td><td>Missing required keys</td><td>0</td><td>pass</td></tr>
+            <tr><td>3</td><td>Orphan fact rows</td><td>0</td><td>pass</td></tr>
+            <tr><td>4</td><td>Unaccepted status values</td><td>0 rows</td><td>pass</td></tr>
+            <tr><td>5</td><td>Duration out of range</td><td>0</td><td>pass</td></tr>
+            <tr><td>6</td><td>Row count reconciliation</td><td>11,000 = 11,000, difference 0</td><td>pass</td></tr>
+            <tr><td>7</td><td>Freshness</td><td>newest 2026-06-30, 2 days old</td><td>pass</td></tr>
+            <tr><td>8</td><td>Completed without report</td><td>153</td><td>known backlog, threshold 200</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout callout--tip">
+        <span class="callout-title">Fail fast in the run script</span>
+        <p>A test nobody runs is documentation. Put the tests in the run script and stop on the first failure.
+        In DuckDB, <code>duckdb -c ".read sql/40_tests.sql"</code> exits non-zero when a statement errors; a test that
+        returns rows is not an error. So wrap the critical ones in a check that raises.</p>
+      </div>
+
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>turn a test into a hard failure</span></div>
+        <pre><code>-- Raise an error when duplicates exist. DuckDB aborts the script.
+SELECT CASE
+    WHEN count(*) = 0 THEN 'pass: no duplicate accessions'
+    ELSE error('FAIL: ' || count(*) || ' duplicate accessions in wh.fact_exam')
+END
+FROM (
+    SELECT accession FROM wh.fact_exam GROUP BY accession HAVING count(*) &gt; 1
+) dups;</code></pre>
+      </div>
+
+      <h3>Checkpoint</h3>
+      <ul class="checklist">
+        <li><input type="checkbox" data-task-id="p3-s8-1" id="p3-s8-1"><label for="p3-s8-1">I have at least eight tests, each returning bad rows.</label></li>
+        <li><input type="checkbox" data-task-id="p3-s8-2" id="p3-s8-2"><label for="p3-s8-2">Tests 1 to 7 return zero rows on my data.</label></li>
+        <li><input type="checkbox" data-task-id="p3-s8-3" id="p3-s8-3"><label for="p3-s8-3">At least one test raises an error instead of printing a count.</label></li>
+      </ul>
+    </section>
+
+    <!-- ============================================================ STEP 9 -->
+    <section class="day" id="step-9">
+      <div class="day-head">
+        <span class="day-badge">Step 9</span>
+        <span class="badge">Run log</span>
+        <span class="small muted">30 min</span>
+      </div>
+      <h2>Log every run</h2>
+      <p class="day-goal"><b>Goal:</b> leave a trail that answers "what ran, when, and did it work" without reading a terminal.</p>
+
+      <p>The table already exists: <code>raw.pipeline_run_log</code> with <code>run_id</code>, <code>run_at</code>, <code>step</code>, <code>status</code>, <code>rows_affected</code> and <code>note</code>.</p>
+
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>write one row per step</span></div>
+        <pre><code>INSERT INTO raw.pipeline_run_log
+SELECT
+    (SELECT coalesce(max(run_id), 0) + 1 FROM raw.pipeline_run_log),
+    now(),
+    'incremental_load',
+    'success',
+    (SELECT count(*) FROM incoming_dedup),
+    'dedup 465 to 452 rows, upsert into wh.fact_exam';</code></pre>
+      </div>
+
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>the operations view: last ten runs</span></div>
+        <pre><code>SELECT run_id, run_at, step, status, rows_affected, note
+FROM raw.pipeline_run_log
+ORDER BY run_id DESC
+LIMIT 10;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>run_id</th><th>step</th><th>status</th><th>rows_affected</th><th>note</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>incremental_load</td><td>success</td><td>452</td><td>dedup 465 to 452 rows, upsert into wh.fact_exam</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>Log a failing step too. A run log that only contains successes teaches you nothing when the 03:00 run dies.</p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>a failure row is still a row</span></div>
+        <pre><code>INSERT INTO raw.pipeline_run_log
+SELECT
+    (SELECT coalesce(max(run_id), 0) + 1 FROM raw.pipeline_run_log),
+    now(),
+    'rebuild_marts',
+    'failed',
+    0,
+    'test 1 returned 13 duplicate accessions';</code></pre>
+      </div>
+
+      <h3>The run script</h3>
+      <p>One script runs the whole pipeline in order and stops at the first failure.</p>
+      <div class="code">
+        <div class="code-head"><span class="lang">bash</span><span>scripts/run_all.sh</span></div>
+        <pre><code>#!/usr/bin/env bash
+set -euo pipefail
+
+DB="mri_ops.duckdb"
+
+run() {
+  echo "== $1"
+  duckdb "$DB" -c ".read $1"
+}
+
+run sql/10_staging/10_build_staging.sql
+run sql/20_warehouse/20_build_warehouse.sql
+run sql/50_incremental/50_incremental_load.sql
+run sql/30_marts/30_build_marts.sql
+run sql/40_tests/40_tests.sql
+
+echo "pipeline finished"</code></pre>
+      </div>
+      <div class="code">
+        <div class="code-head"><span class="lang">powershell</span><span>scripts/run_all.ps1</span></div>
+        <pre><code>$ErrorActionPreference = "Stop"
+$db = "mri_ops.duckdb"
+
+foreach ($f in @(
+  "sql/10_staging/10_build_staging.sql",
+  "sql/20_warehouse/20_build_warehouse.sql",
+  "sql/50_incremental/50_incremental_load.sql",
+  "sql/30_marts/30_build_marts.sql",
+  "sql/40_tests/40_tests.sql"
+)) {
+  Write-Host "== $f"
+  duckdb $db -c ".read $f"
+  if ($LASTEXITCODE -ne 0) { throw "step failed: $f" }
+}</code></pre>
+      </div>
+
+      <h3>Checkpoint</h3>
+      <ul class="checklist">
+        <li><input type="checkbox" data-task-id="p3-s9-1" id="p3-s9-1"><label for="p3-s9-1">My run log has a success row with <code>rows_affected = 452</code>.</label></li>
+        <li><input type="checkbox" data-task-id="p3-s9-2" id="p3-s9-2"><label for="p3-s9-2">I ran the whole pipeline from one script, not by hand.</label></li>
+        <li><input type="checkbox" data-task-id="p3-s9-3" id="p3-s9-3"><label for="p3-s9-3">The script stops when a step fails.</label></li>
+      </ul>
+    </section>
+
+    <!-- ============================================================ STEP 10 -->
+    <section class="day" id="step-10">
+      <div class="day-head">
+        <span class="day-badge">Step 10</span>
+        <span class="badge">Publish</span>
+        <span class="small muted">60 min</span>
+      </div>
+      <h2>Publish: README, data dictionary, export</h2>
+      <p class="day-goal"><b>Goal:</b> make the project readable in two minutes, and produce a file another tool can open.</p>
+
+      <h3>The README that gets you an interview</h3>
+      <div class="code">
+        <div class="code-head"><span class="lang">markdown</span><span>README.md</span></div>
+        <pre><code># MRI Ops Pipeline
+
+Nightly SQL pipeline for imaging operations. Raw RIS / PACS / scanner exports
+land in `raw`, are cleaned in `staging`, modelled into a star schema in `wh`,
+and published as three marts in `marts`.
+
+## Architecture
+raw -> staging -> wh (dim + fact) -> marts -> tests -> run log
+
+## Grain
+One row in `wh.fact_exam` = one exam (one accession).
+
+## How to run
+    python tools/build_lab.py     # once, builds your lab
+    bash scripts/run_all.sh       # every run
+
+## Marts
+| Mart | Question it answers | Rows |
+| --- | --- | --- |
+| scanner_utilization_monthly | How much bookable room time was used? | 144 |
+| report_tat_monthly | How fast are reports signed? | by month/priority/body part |
+| protocol_performance | Which protocols overrun or lose patients? | 29 |
+
+## Results
+- Mean room utilisation 29.7%, range 14.8% to 53.5% across 144 room-months.
+- Median report turnaround 143 minutes, p90 238 minutes.
+- STAT reports: median 31 minutes, 76.9% signed within one hour.
+- Urgent reports behave like Routine (median 144 vs 148 minutes).
+
+## Data quality
+Eight tests in `sql/40_tests.sql`. Seven return zero rows.
+Test 8 tracks a known backlog: 153 completed exams without a signed report.
+
+## Incremental load
+`sql/50_incremental/50_incremental_load.sql` upserts 465 feed rows,
+deduplicated to 452 accessions. Fact rows stay at 11,000 after re-runs.
+
+## Assumptions and limits
+- Capacity model: 600 bookable minutes per weekday per room.
+- No weekend scanning is modelled.
+- 40 exams have no scanner assigned; they appear as an unassigned room.
+- The dataset is synthetic.</code></pre>
+      </div>
+
+      <h3>Data dictionary for one mart</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Column</th><th>Type</th><th>Meaning</th></tr></thead>
+          <tbody>
+            <tr><td><code>year_month</code></td><td>VARCHAR</td><td>Month key, format <code>YYYY-MM</code></td></tr>
+            <tr><td><code>scanner_key</code></td><td>INTEGER</td><td>Surrogate key to <code>wh.dim_scanner</code></td></tr>
+            <tr><td><code>scanner_label</code></td><td>VARCHAR</td><td>Readable room name, for example MR-101 Siemens MAGNETOM Vida (3.0T)</td></tr>
+            <tr><td><code>exams</code></td><td>BIGINT</td><td>All exams scheduled in the month, any status</td></tr>
+            <tr><td><code>completed_exams</code></td><td>BIGINT</td><td>Exams with status completed</td></tr>
+            <tr><td><code>scan_minutes</code></td><td>BIGINT</td><td>Sum of completed exam durations, in minutes</td></tr>
+            <tr><td><code>capacity_minutes</code></td><td>BIGINT</td><td>Weekdays × 600 minutes</td></tr>
+            <tr><td><code>downtime_minutes</code></td><td>BIGINT</td><td>Logged scanner event minutes in the month</td></tr>
+            <tr><td><code>utilization_pct</code></td><td>DOUBLE</td><td>scan_minutes / capacity_minutes × 100</td></tr>
+            <tr><td><code>utilization_of_available_pct</code></td><td>DOUBLE</td><td>Same ratio, with downtime removed from capacity</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Export for another tool</h3>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>Parquet and CSV</span></div>
+        <pre><code>-- The folder must exist before COPY can write into it.
+-- bash: mkdir -p exports   |   PowerShell: New-Item -ItemType Directory -Force exports
+
+COPY marts.exam_wide TO 'exports/exam_wide.parquet' (FORMAT PARQUET);
+COPY marts.scanner_utilization_monthly TO 'exports/scanner_utilization.csv' (HEADER);
+
+SELECT count(*) AS exported_rows FROM read_parquet('exports/exam_wide.parquet');</code></pre>
+      </div>
+      <p class="small muted">Parquet keeps types and compresses well. A CSV is easier to send to a manager. Export both if the repo is a portfolio piece.</p>
+
+      <h3>Optional: a cloud copy</h3>
+      <p>If you have a MotherDuck account, you can publish the same tables so a colleague can query them without your laptop. You need a token: run <code>SET motherduck_token='...';</code> or export <code>motherduck_token</code> first.</p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>attach a cloud database</span></div>
+        <pre><code>ATTACH 'md:mri_ops_flight' AS cloud;
+
+CREATE OR REPLACE TABLE cloud.exam_wide AS SELECT * FROM marts.exam_wide;
+CREATE OR REPLACE TABLE cloud.scanner_utilization_monthly
+    AS SELECT * FROM marts.scanner_utilization_monthly;
+
+SELECT count(*) FROM cloud.exam_wide;</code></pre>
+      </div>
+      <p class="small muted">Never attach a database that contains real patient data to a personal cloud account. This dataset is synthetic.</p>
+
+      <h3>Checkpoint</h3>
+      <ul class="checklist">
+        <li><input type="checkbox" data-task-id="p3-s10-1" id="p3-s10-1"><label for="p3-s10-1">The README states the grain, the run command, the results and the limits.</label></li>
+        <li><input type="checkbox" data-task-id="p3-s10-2" id="p3-s10-2"><label for="p3-s10-2">The data dictionary covers every column of the utilisation mart.</label></li>
+        <li><input type="checkbox" data-task-id="p3-s10-3" id="p3-s10-3"><label for="p3-s10-3">At least one mart is exported to Parquet and reads back.</label></li>
+        <li><input type="checkbox" data-task-id="p3-s10-4" id="p3-s10-4"><label for="p3-s10-4">I merged the branch and the pipeline runs from a clean clone.</label></li>
+      </ul>
+    </section>
+
+    <!-- ============================================================ RUBRIC -->
+    <section class="day" id="rubric">
+      <div class="day-head">
+        <span class="day-badge">Rubric</span>
+        <span class="badge badge--violet">20 points</span>
+      </div>
+      <h2>How the project is graded</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Criterion</th><th>Points</th><th>Full marks</th><th>Half marks</th></tr></thead>
+          <tbody>
+            <tr><td>Incremental correctness</td><td>6</td><td>Dedup on accession, upsert, idempotent on the second run, duplicates stay at zero</td><td>Upsert works but keyed on exam_id, or no idempotency proof</td></tr>
+            <tr><td>Marts</td><td>5</td><td>All three build from the warehouse, correct grain, used in the README findings</td><td>One mart missing or built from raw instead of <code>wh</code></td></tr>
+            <tr><td>Tests</td><td>4</td><td>Eight tests, seven pass at zero rows, one acknowledged backlog with a threshold</td><td>Tests exist but are not run by the script</td></tr>
+            <tr><td>Operations</td><td>3</td><td>One run script, run log rows for success and failure, stops on error</td><td>Manual steps, or no log</td></tr>
+            <tr><td>Documentation</td><td>2</td><td>README readable in two minutes, data dictionary, assumptions and limits</td><td>README lists files only</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Submission checklist</h3>
+      <ul class="checklist">
+        <li><input type="checkbox" data-task-id="p3-sub-1" id="p3-sub-1"><label for="p3-sub-1">Pipeline runs end to end with one command from a clean clone.</label></li>
+        <li><input type="checkbox" data-task-id="p3-sub-2" id="p3-sub-2"><label for="p3-sub-2">Fact table has 11,000 rows and 0 duplicate accessions after two runs.</label></li>
+        <li><input type="checkbox" data-task-id="p3-sub-3" id="p3-sub-3"><label for="p3-sub-3">All three marts exist and are quoted in the README.</label></li>
+        <li><input type="checkbox" data-task-id="p3-sub-4" id="p3-sub-4"><label for="p3-sub-4">Run log shows at least one successful run.</label></li>
+        <li><input type="checkbox" data-task-id="p3-sub-5" id="p3-sub-5"><label for="p3-sub-5">No real patient data anywhere in the repo.</label></li>
+      </ul>
+    </section>
+
+    <div class="callout callout--mri" style="margin-top:44px;">
+      <span class="callout-title">Next</span>
+      <p>You now have a warehouse, a late feed, three marts, tests and a run log. The capstone puts them together into one command center, and gives you three solo briefs.</p>
+      <p style="margin-bottom:0;"><a class="btn btn--primary" href="capstone.html">Open the capstone →</a> <a class="btn" href="projects.html">All projects</a></p>
+    </div>
+  </main>
+</div>
+
+<footer class="footer">
+  <div class="footer-inner">
+    <div>
+      <strong style="color:var(--text);">MRI Ops SQL Bootcamp</strong><br>
+      Synthetic dataset · no protected health information.
+    </div>
+    <nav aria-label="Footer">
+      <a href="index.html">Overview</a>
+      <a href="setup.html">Lab setup</a>
+      <a href="postgres.html">PostgreSQL</a>
+      <a href="week-2.html">Week 2</a>
+      <a href="week-3.html">Week 3</a>
+      <a href="week-4.html">Week 4</a>
+      <a href="problems.html">Problems</a>
+      <a href="projects.html">Projects</a>
+      <a href="capstone.html">Capstone</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="assets/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,291 @@
+event_id,scanner_id,started_at,ended_at,event_type,cause,minutes_down,status
+110,104,2025-01-08 07:00:00,2025-01-08 08:22:00,power_outage,facility power dip,82,resolved
+146,105,2025-01-14 07:00:00,2025-01-14 08:19:00,downtime,patient table fault,79,resolved
+1,101,2025-01-15 07:00:00,2025-01-15 11:10:00,maintenance,coolant top-up,250,resolved
+217,107,2025-01-16 07:00:00,2025-01-16 14:43:00,downtime,patient table fault,463,open
+42,102,2025-01-20 07:00:00,2025-01-20 10:48:00,maintenance,coolant top-up,228,resolved
+251,108,2025-01-20 07:00:00,2025-01-20 12:39:00,maintenance,coolant top-up,339,resolved
+111,104,2025-01-22 07:00:00,2025-01-22 13:04:00,maintenance,gradient calibration,364,open
+178,106,2025-01-22 07:00:00,2025-01-22 07:31:00,power_outage,UPS failover,31,open
+2,101,2025-01-26 07:00:00,2025-01-26 09:05:00,power_outage,UPS failover,125,resolved
+75,103,2025-01-27 07:00:00,2025-01-27 15:35:00,downtime,gradient coil fault,515,resolved
+112,104,2025-01-31 07:00:00,2025-01-31 08:29:00,downtime,software crash,89,resolved
+252,108,2025-01-31 07:00:00,2025-01-31 08:35:00,power_outage,facility power dip,95,resolved
+147,105,2025-02-01 07:00:00,2025-02-01 13:35:00,downtime,helium boil-off,395,resolved
+76,103,2025-02-03 07:00:00,2025-02-03 15:15:00,downtime,receive coil fault,495,open
+218,107,2025-02-05 07:00:00,2025-02-05 07:56:00,downtime,software crash,56,resolved
+3,101,2025-02-06 07:00:00,2025-02-06 13:28:00,downtime,helium boil-off,388,resolved
+179,106,2025-02-10 07:00:00,2025-02-10 08:13:00,calibration,geometric accuracy,73,resolved
+253,108,2025-02-11 07:00:00,2025-02-11 14:20:00,downtime,helium boil-off,440,resolved
+43,102,2025-02-13 07:00:00,2025-02-13 08:01:00,calibration,geometric accuracy,61,open
+77,103,2025-02-14 07:00:00,2025-02-14 09:41:00,downtime,software crash,161,resolved
+113,104,2025-02-18 07:00:00,2025-02-18 08:38:00,power_outage,UPS failover,98,resolved
+78,103,2025-02-19 07:00:00,2025-02-19 08:12:00,power_outage,facility power dip,72,resolved
+286,102,2025-02-22 08:56:44,2025-02-22 10:26:44,downtime,coolant top-up,90,resolved
+4,101,2025-02-23 07:00:00,2025-02-23 07:50:00,calibration,geometric accuracy,50,resolved
+148,105,2025-02-23 07:00:00,2025-02-23 09:35:00,power_outage,facility power dip,155,resolved
+180,106,2025-02-23 07:00:00,2025-02-23 14:03:00,maintenance,annual PM,423,resolved
+219,107,2025-02-24 07:00:00,2025-02-24 08:06:00,calibration,SNR phantom,66,resolved
+44,102,2025-02-27 07:00:00,2025-02-27 07:37:00,calibration,SNR phantom,37,resolved
+114,104,2025-02-28 07:00:00,2025-02-28 07:29:00,calibration,SNR phantom,29,resolved
+254,108,2025-03-02 07:00:00,2025-03-02 12:54:00,downtime,patient table fault,354,resolved
+79,103,2025-03-05 07:00:00,2025-03-05 09:50:00,power_outage,facility power dip,170,resolved
+220,107,2025-03-09 07:00:00,2025-03-09 08:35:00,power_outage,UPS failover,95,resolved
+5,101,2025-03-10 07:00:00,2025-03-10 07:48:00,power_outage,UPS failover,48,resolved
+149,105,2025-03-10 07:00:00,2025-03-10 08:16:00,power_outage,UPS failover,76,resolved
+45,102,2025-03-12 07:00:00,2025-03-12 08:42:00,downtime,receive coil fault,102,resolved
+80,103,2025-03-13 07:00:00,2025-03-13 07:59:00,calibration,QA phantom scan,59,resolved
+181,106,2025-03-14 07:00:00,2025-03-14 07:30:00,calibration,QA phantom scan,30,resolved
+289,105,2025-03-16 21:56:12,2025-03-16 23:26:12,downtime,coolant top-up,90,resolved
+6,101,2025-03-18 07:00:00,2025-03-18 09:53:00,downtime,patient table fault,173,open
+115,104,2025-03-18 07:00:00,2025-03-18 07:55:00,power_outage,UPS failover,55,resolved
+255,108,2025-03-18 07:00:00,2025-03-18 07:58:00,power_outage,facility power dip,58,resolved
+7,101,2025-03-24 07:00:00,2025-03-24 14:30:00,maintenance,quench pipe inspection,450,resolved
+256,108,2025-03-24 07:00:00,2025-03-24 14:23:00,maintenance,coolant top-up,443,resolved
+150,105,2025-03-25 07:00:00,2025-03-25 13:35:00,downtime,gradient coil fault,395,resolved
+46,102,2025-03-30 07:00:00,2025-03-30 11:33:00,downtime,receive coil fault,273,open
+182,106,2025-03-30 07:00:00,2025-03-30 08:13:00,calibration,QA phantom scan,73,resolved
+221,107,2025-03-31 07:00:00,2025-03-31 10:49:00,downtime,software crash,229,resolved
+151,105,2025-04-01 07:00:00,2025-04-01 10:48:00,maintenance,quench pipe inspection,228,open
+257,108,2025-04-03 07:00:00,2025-04-03 07:53:00,calibration,geometric accuracy,53,resolved
+81,103,2025-04-08 07:00:00,2025-04-08 13:15:00,maintenance,annual PM,375,resolved
+183,106,2025-04-08 07:00:00,2025-04-08 09:04:00,maintenance,gradient calibration,124,open
+116,104,2025-04-09 07:00:00,2025-04-09 13:31:00,maintenance,annual PM,391,resolved
+8,101,2025-04-11 07:00:00,2025-04-11 13:56:00,maintenance,annual PM,416,open
+258,108,2025-04-11 07:00:00,2025-04-11 08:00:00,power_outage,facility power dip,60,resolved
+47,102,2025-04-12 07:00:00,2025-04-12 13:12:00,maintenance,annual PM,372,resolved
+152,105,2025-04-16 07:00:00,2025-04-16 11:42:00,maintenance,quench pipe inspection,282,resolved
+222,107,2025-04-17 07:00:00,2025-04-17 14:45:00,maintenance,quench pipe inspection,465,resolved
+184,106,2025-04-18 07:00:00,2025-04-18 07:46:00,power_outage,UPS failover,46,open
+9,101,2025-04-19 07:00:00,2025-04-19 08:06:00,power_outage,facility power dip,66,resolved
+82,103,2025-04-24 07:00:00,2025-04-24 07:48:00,calibration,SNR phantom,48,open
+259,108,2025-04-25 07:00:00,2025-04-25 11:00:00,maintenance,annual PM,240,resolved
+10,101,2025-04-26 07:00:00,2025-04-26 11:55:00,maintenance,gradient calibration,295,resolved
+117,104,2025-04-26 07:00:00,2025-04-26 12:43:00,maintenance,annual PM,343,resolved
+153,105,2025-04-29 07:00:00,2025-04-29 07:43:00,calibration,QA phantom scan,43,resolved
+48,102,2025-05-01 07:00:00,2025-05-01 07:19:00,power_outage,UPS failover,19,resolved
+83,103,2025-05-03 07:00:00,2025-05-03 10:02:00,maintenance,annual PM,182,resolved
+223,107,2025-05-05 07:00:00,2025-05-05 07:36:00,calibration,SNR phantom,36,resolved
+49,102,2025-05-10 07:00:00,2025-05-10 13:19:00,downtime,helium boil-off,379,resolved
+260,108,2025-05-10 07:00:00,2025-05-10 12:01:00,downtime,patient table fault,301,resolved
+118,104,2025-05-11 07:00:00,2025-05-11 13:53:00,maintenance,gradient calibration,413,resolved
+185,106,2025-05-11 07:00:00,2025-05-11 08:15:00,power_outage,UPS failover,75,resolved
+11,101,2025-05-12 07:00:00,2025-05-12 08:52:00,power_outage,UPS failover,112,resolved
+287,104,2025-05-13 15:10:37,2025-05-13 16:40:37,downtime,coolant top-up,90,resolved
+186,106,2025-05-17 07:00:00,2025-05-17 08:14:00,calibration,geometric accuracy,74,open
+12,101,2025-05-18 07:00:00,2025-05-18 09:30:00,power_outage,UPS failover,150,resolved
+50,102,2025-05-18 07:00:00,2025-05-18 09:39:00,power_outage,UPS failover,159,resolved
+224,107,2025-05-19 07:00:00,2025-05-19 08:00:00,downtime,software crash,60,open
+187,106,2025-05-21 07:00:00,2025-05-21 08:54:00,power_outage,facility power dip,114,open
+84,103,2025-05-22 07:00:00,2025-05-22 09:44:00,maintenance,coolant top-up,164,resolved
+154,105,2025-05-23 07:00:00,2025-05-23 08:39:00,power_outage,UPS failover,99,resolved
+13,101,2025-05-27 07:00:00,2025-05-27 11:14:00,maintenance,gradient calibration,254,resolved
+119,104,2025-05-30 07:00:00,2025-05-30 12:40:00,downtime,gradient coil fault,340,resolved
+188,106,2025-06-01 07:00:00,2025-06-01 07:42:00,calibration,SNR phantom,42,open
+261,108,2025-06-01 07:00:00,2025-06-01 10:52:00,maintenance,annual PM,232,resolved
+14,101,2025-06-02 07:00:00,2025-06-02 12:29:00,maintenance,annual PM,329,resolved
+51,102,2025-06-05 07:00:00,2025-06-05 09:04:00,power_outage,UPS failover,124,resolved
+225,107,2025-06-05 07:00:00,2025-06-05 12:40:00,maintenance,quench pipe inspection,340,resolved
+120,104,2025-06-08 07:00:00,2025-06-08 13:26:00,downtime,patient table fault,386,resolved
+85,103,2025-06-09 07:00:00,2025-06-09 12:42:00,downtime,gradient coil fault,342,resolved
+155,105,2025-06-09 07:00:00,2025-06-09 08:10:00,calibration,QA phantom scan,70,open
+86,103,2025-06-13 07:00:00,2025-06-13 07:56:00,power_outage,facility power dip,56,resolved
+189,106,2025-06-18 07:00:00,2025-06-18 13:23:00,maintenance,annual PM,383,resolved
+87,103,2025-06-19 07:00:00,2025-06-19 12:33:00,maintenance,quench pipe inspection,333,open
+15,101,2025-06-25 07:00:00,2025-06-25 12:28:00,downtime,patient table fault,328,resolved
+52,102,2025-06-26 07:00:00,2025-06-26 07:42:00,calibration,SNR phantom,42,resolved
+262,108,2025-06-26 07:00:00,2025-06-26 12:15:00,maintenance,coolant top-up,315,resolved
+190,106,2025-06-27 07:00:00,2025-06-27 07:49:00,calibration,SNR phantom,49,resolved
+226,107,2025-06-30 07:00:00,2025-06-30 09:34:00,maintenance,coolant top-up,154,resolved
+263,108,2025-07-01 07:00:00,2025-07-01 10:33:00,downtime,gradient coil fault,213,resolved
+16,101,2025-07-02 07:00:00,2025-07-02 08:17:00,power_outage,UPS failover,77,resolved
+88,103,2025-07-02 07:00:00,2025-07-02 09:41:00,power_outage,facility power dip,161,resolved
+156,105,2025-07-02 07:00:00,2025-07-02 09:46:00,downtime,gradient coil fault,166,resolved
+121,104,2025-07-04 07:00:00,2025-07-04 07:39:00,calibration,SNR phantom,39,resolved
+191,106,2025-07-04 07:00:00,2025-07-04 14:32:00,maintenance,gradient calibration,452,resolved
+290,105,2025-07-04 17:19:14,2025-07-04 18:49:14,downtime,coolant top-up,90,resolved
+264,108,2025-07-08 07:00:00,2025-07-08 08:00:00,power_outage,facility power dip,60,open
+89,103,2025-07-09 07:00:00,2025-07-09 07:56:00,power_outage,UPS failover,56,open
+157,105,2025-07-11 07:00:00,2025-07-11 08:06:00,calibration,geometric accuracy,66,open
+122,104,2025-07-13 07:00:00,2025-07-13 07:52:00,power_outage,UPS failover,52,resolved
+17,101,2025-07-15 07:00:00,2025-07-15 13:56:00,maintenance,annual PM,416,open
+53,102,2025-07-21 07:00:00,2025-07-21 08:01:00,power_outage,UPS failover,61,resolved
+227,107,2025-07-23 07:00:00,2025-07-23 12:36:00,maintenance,quench pipe inspection,336,resolved
+265,108,2025-07-26 07:00:00,2025-07-26 11:54:00,maintenance,annual PM,294,resolved
+54,102,2025-07-28 07:00:00,2025-07-28 12:04:00,maintenance,quench pipe inspection,304,resolved
+192,106,2025-07-28 07:00:00,2025-07-28 08:04:00,power_outage,facility power dip,64,resolved
+18,101,2025-07-29 07:00:00,2025-07-29 09:13:00,downtime,patient table fault,133,resolved
+123,104,2025-08-01 07:00:00,2025-08-01 07:53:00,power_outage,facility power dip,53,resolved
+55,102,2025-08-02 07:00:00,2025-08-02 09:55:00,maintenance,coolant top-up,175,resolved
+90,103,2025-08-03 07:00:00,2025-08-03 08:11:00,calibration,SNR phantom,71,resolved
+193,106,2025-08-03 07:00:00,2025-08-03 11:40:00,maintenance,coolant top-up,280,resolved
+158,105,2025-08-05 07:00:00,2025-08-05 07:23:00,power_outage,UPS failover,23,resolved
+266,108,2025-08-07 07:00:00,2025-08-07 10:17:00,downtime,software crash,197,open
+228,107,2025-08-10 07:00:00,2025-08-10 09:48:00,maintenance,coolant top-up,168,open
+124,104,2025-08-11 07:00:00,2025-08-11 07:25:00,power_outage,facility power dip,25,resolved
+91,103,2025-08-16 07:00:00,2025-08-16 14:33:00,maintenance,quench pipe inspection,453,resolved
+229,107,2025-08-22 07:00:00,2025-08-22 13:42:00,downtime,helium boil-off,402,resolved
+19,101,2025-08-24 07:00:00,2025-08-24 14:29:00,maintenance,quench pipe inspection,449,resolved
+56,102,2025-08-26 07:00:00,2025-08-26 07:27:00,calibration,SNR phantom,27,resolved
+159,105,2025-08-26 07:00:00,2025-08-26 08:06:00,calibration,QA phantom scan,66,resolved
+194,106,2025-08-27 07:00:00,2025-08-27 11:35:00,maintenance,quench pipe inspection,275,resolved
+230,107,2025-08-27 07:00:00,2025-08-27 08:28:00,power_outage,UPS failover,88,resolved
+267,108,2025-08-27 07:00:00,2025-08-27 07:51:00,calibration,SNR phantom,51,resolved
+92,103,2025-08-29 07:00:00,2025-08-29 14:29:00,downtime,receive coil fault,449,resolved
+125,104,2025-08-29 07:00:00,2025-08-29 07:55:00,power_outage,UPS failover,55,resolved
+231,107,2025-09-04 07:00:00,2025-09-04 08:18:00,downtime,gradient coil fault,78,open
+20,101,2025-09-05 07:00:00,2025-09-05 13:47:00,maintenance,gradient calibration,407,resolved
+126,104,2025-09-11 07:00:00,2025-09-11 11:53:00,maintenance,quench pipe inspection,293,resolved
+195,106,2025-09-15 07:00:00,2025-09-15 11:15:00,maintenance,annual PM,255,resolved
+93,103,2025-09-16 07:00:00,2025-09-16 07:58:00,calibration,SNR phantom,58,resolved
+160,105,2025-09-17 07:00:00,2025-09-17 07:46:00,power_outage,UPS failover,46,resolved
+21,101,2025-09-18 07:00:00,2025-09-18 09:13:00,downtime,gradient coil fault,133,resolved
+57,102,2025-09-18 07:00:00,2025-09-18 13:34:00,maintenance,quench pipe inspection,394,resolved
+232,107,2025-09-18 07:00:00,2025-09-18 07:48:00,calibration,SNR phantom,48,resolved
+268,108,2025-09-19 07:00:00,2025-09-19 12:36:00,maintenance,coolant top-up,336,resolved
+58,102,2025-09-22 07:00:00,2025-09-22 10:01:00,downtime,receive coil fault,181,resolved
+127,104,2025-09-25 07:00:00,2025-09-25 08:25:00,power_outage,facility power dip,85,resolved
+161,105,2025-09-30 07:00:00,2025-09-30 08:07:00,calibration,SNR phantom,67,resolved
+22,101,2025-10-04 07:00:00,2025-10-04 09:04:00,maintenance,annual PM,124,resolved
+196,106,2025-10-04 07:00:00,2025-10-04 08:15:00,calibration,SNR phantom,75,resolved
+233,107,2025-10-06 07:00:00,2025-10-06 09:40:00,power_outage,UPS failover,160,resolved
+59,102,2025-10-07 07:00:00,2025-10-07 09:50:00,maintenance,annual PM,170,open
+197,106,2025-10-09 07:00:00,2025-10-09 09:51:00,maintenance,quench pipe inspection,171,resolved
+234,107,2025-10-10 07:00:00,2025-10-10 12:44:00,maintenance,quench pipe inspection,344,resolved
+94,103,2025-10-12 07:00:00,2025-10-12 09:08:00,power_outage,facility power dip,128,resolved
+128,104,2025-10-12 07:00:00,2025-10-12 09:12:00,power_outage,UPS failover,132,resolved
+269,108,2025-10-12 07:00:00,2025-10-12 09:42:00,power_outage,facility power dip,162,open
+162,105,2025-10-13 07:00:00,2025-10-13 10:14:00,downtime,receive coil fault,194,open
+270,108,2025-10-17 07:00:00,2025-10-17 12:27:00,maintenance,quench pipe inspection,327,resolved
+23,101,2025-10-18 07:00:00,2025-10-18 10:13:00,maintenance,coolant top-up,193,resolved
+95,103,2025-10-25 07:00:00,2025-10-25 14:34:00,maintenance,coolant top-up,454,open
+198,106,2025-10-26 07:00:00,2025-10-26 07:34:00,calibration,geometric accuracy,34,resolved
+129,104,2025-10-28 07:00:00,2025-10-28 08:00:00,power_outage,UPS failover,60,resolved
+60,102,2025-10-29 07:00:00,2025-10-29 14:30:00,downtime,gradient coil fault,450,resolved
+235,107,2025-10-30 07:00:00,2025-10-30 09:07:00,power_outage,facility power dip,127,open
+271,108,2025-10-31 07:00:00,2025-10-31 09:21:00,power_outage,UPS failover,141,resolved
+96,103,2025-11-01 07:00:00,2025-11-01 08:12:00,downtime,helium boil-off,72,resolved
+285,107,2025-11-04 17:38:09,2025-11-04 19:08:09,downtime,coolant top-up,90,resolved
+163,105,2025-11-05 07:00:00,2025-11-05 08:08:00,power_outage,UPS failover,68,resolved
+272,108,2025-11-06 07:00:00,2025-11-06 09:59:00,power_outage,facility power dip,179,resolved
+24,101,2025-11-07 07:00:00,2025-11-07 12:55:00,downtime,software crash,355,resolved
+236,107,2025-11-14 07:00:00,2025-11-14 15:36:00,downtime,helium boil-off,516,resolved
+199,106,2025-11-16 07:00:00,2025-11-16 07:27:00,calibration,QA phantom scan,27,resolved
+61,102,2025-11-17 07:00:00,2025-11-17 08:17:00,downtime,software crash,77,open
+25,101,2025-11-20 07:00:00,2025-11-20 13:58:00,maintenance,annual PM,418,resolved
+130,104,2025-11-23 07:00:00,2025-11-23 14:35:00,downtime,patient table fault,455,resolved
+273,108,2025-11-25 07:00:00,2025-11-25 07:36:00,power_outage,UPS failover,36,resolved
+97,103,2025-11-27 07:00:00,2025-11-27 10:00:00,power_outage,UPS failover,180,resolved
+131,104,2025-11-28 07:00:00,2025-11-28 08:39:00,power_outage,facility power dip,99,open
+26,101,2025-11-29 07:00:00,2025-11-29 08:53:00,downtime,helium boil-off,113,resolved
+164,105,2025-11-29 07:00:00,2025-11-29 09:43:00,downtime,patient table fault,163,resolved
+62,102,2025-12-03 07:00:00,2025-12-03 12:01:00,downtime,receive coil fault,301,resolved
+200,106,2025-12-04 07:00:00,2025-12-04 13:37:00,downtime,gradient coil fault,397,resolved
+27,101,2025-12-08 07:00:00,2025-12-08 07:26:00,calibration,QA phantom scan,26,resolved
+98,103,2025-12-08 07:00:00,2025-12-08 08:51:00,power_outage,UPS failover,111,resolved
+237,107,2025-12-09 07:00:00,2025-12-09 09:25:00,maintenance,gradient calibration,145,resolved
+165,105,2025-12-14 07:00:00,2025-12-14 10:55:00,maintenance,gradient calibration,235,open
+28,101,2025-12-15 07:00:00,2025-12-15 07:36:00,calibration,SNR phantom,36,resolved
+63,102,2025-12-17 07:00:00,2025-12-17 07:51:00,calibration,QA phantom scan,51,resolved
+99,103,2025-12-17 07:00:00,2025-12-17 11:40:00,maintenance,gradient calibration,280,resolved
+132,104,2025-12-17 07:00:00,2025-12-17 14:35:00,maintenance,annual PM,455,resolved
+274,108,2025-12-17 07:00:00,2025-12-17 07:26:00,calibration,SNR phantom,26,resolved
+201,106,2025-12-24 07:00:00,2025-12-24 09:05:00,power_outage,UPS failover,125,resolved
+64,102,2025-12-31 07:00:00,2025-12-31 14:37:00,maintenance,quench pipe inspection,457,resolved
+133,104,2025-12-31 07:00:00,2025-12-31 11:55:00,maintenance,quench pipe inspection,295,open
+166,105,2026-01-02 07:00:00,2026-01-02 07:52:00,downtime,patient table fault,52,resolved
+275,108,2026-01-03 07:00:00,2026-01-03 07:53:00,calibration,geometric accuracy,53,open
+100,103,2026-01-04 07:00:00,2026-01-04 08:44:00,downtime,software crash,104,resolved
+238,107,2026-01-04 07:00:00,2026-01-04 07:39:00,power_outage,facility power dip,39,resolved
+134,104,2026-01-05 07:00:00,2026-01-05 11:14:00,downtime,software crash,254,open
+29,101,2026-01-08 07:00:00,2026-01-08 09:42:00,power_outage,facility power dip,162,resolved
+65,102,2026-01-11 07:00:00,2026-01-11 12:06:00,maintenance,coolant top-up,306,resolved
+167,105,2026-01-12 07:00:00,2026-01-12 08:03:00,calibration,SNR phantom,63,resolved
+202,106,2026-01-15 07:00:00,2026-01-15 13:59:00,downtime,software crash,419,resolved
+66,102,2026-01-19 07:00:00,2026-01-19 10:06:00,maintenance,gradient calibration,186,open
+135,104,2026-01-21 07:00:00,2026-01-21 07:41:00,calibration,geometric accuracy,41,resolved
+239,107,2026-01-21 07:00:00,2026-01-21 09:45:00,power_outage,facility power dip,165,resolved
+276,108,2026-01-27 07:00:00,2026-01-27 10:35:00,downtime,gradient coil fault,215,resolved
+168,105,2026-01-28 07:00:00,2026-01-28 07:39:00,power_outage,UPS failover,39,resolved
+101,103,2026-01-29 07:00:00,2026-01-29 07:43:00,calibration,geometric accuracy,43,resolved
+30,101,2026-02-02 07:00:00,2026-02-02 07:41:00,power_outage,facility power dip,41,resolved
+240,107,2026-02-02 07:00:00,2026-02-02 08:47:00,power_outage,UPS failover,107,resolved
+67,102,2026-02-05 07:00:00,2026-02-05 08:59:00,power_outage,UPS failover,119,resolved
+203,106,2026-02-05 07:00:00,2026-02-05 07:44:00,calibration,QA phantom scan,44,resolved
+277,108,2026-02-08 07:00:00,2026-02-08 13:16:00,maintenance,annual PM,376,open
+136,104,2026-02-10 07:00:00,2026-02-10 13:09:00,maintenance,quench pipe inspection,369,resolved
+241,107,2026-02-14 07:00:00,2026-02-14 07:56:00,power_outage,UPS failover,56,open
+204,106,2026-02-15 07:00:00,2026-02-15 07:43:00,calibration,geometric accuracy,43,resolved
+169,105,2026-02-18 07:00:00,2026-02-18 14:01:00,maintenance,gradient calibration,421,resolved
+68,102,2026-02-19 07:00:00,2026-02-19 09:59:00,maintenance,gradient calibration,179,open
+31,101,2026-02-20 07:00:00,2026-02-20 14:16:00,downtime,gradient coil fault,436,resolved
+242,107,2026-02-22 07:00:00,2026-02-22 13:31:00,downtime,patient table fault,391,resolved
+170,105,2026-02-23 07:00:00,2026-02-23 08:59:00,power_outage,UPS failover,119,resolved
+102,103,2026-02-24 07:00:00,2026-02-24 09:36:00,power_outage,UPS failover,156,open
+243,107,2026-02-27 07:00:00,2026-02-27 07:33:00,power_outage,facility power dip,33,resolved
+278,108,2026-02-28 07:00:00,2026-02-28 08:17:00,power_outage,facility power dip,77,resolved
+32,101,2026-03-03 07:00:00,2026-03-03 07:50:00,calibration,geometric accuracy,50,resolved
+137,104,2026-03-06 07:00:00,2026-03-06 07:31:00,power_outage,facility power dip,31,resolved
+205,106,2026-03-09 07:00:00,2026-03-09 14:17:00,downtime,helium boil-off,437,open
+171,105,2026-03-12 07:00:00,2026-03-12 14:13:00,downtime,helium boil-off,433,resolved
+33,101,2026-03-13 07:00:00,2026-03-13 07:57:00,calibration,SNR phantom,57,open
+69,102,2026-03-13 07:00:00,2026-03-13 07:31:00,calibration,SNR phantom,31,resolved
+138,104,2026-03-13 07:00:00,2026-03-13 13:03:00,downtime,gradient coil fault,363,open
+206,106,2026-03-13 07:00:00,2026-03-13 10:21:00,maintenance,coolant top-up,201,open
+244,107,2026-03-20 07:00:00,2026-03-20 07:40:00,calibration,SNR phantom,40,resolved
+207,106,2026-03-21 07:00:00,2026-03-21 07:34:00,calibration,geometric accuracy,34,resolved
+103,103,2026-03-22 07:00:00,2026-03-22 10:42:00,downtime,software crash,222,resolved
+34,101,2026-03-25 07:00:00,2026-03-25 13:18:00,maintenance,coolant top-up,378,resolved
+208,106,2026-03-25 07:00:00,2026-03-25 09:35:00,power_outage,facility power dip,155,resolved
+279,108,2026-03-26 07:00:00,2026-03-26 08:05:00,calibration,SNR phantom,65,resolved
+104,103,2026-03-29 07:00:00,2026-03-29 07:28:00,calibration,SNR phantom,28,resolved
+172,105,2026-03-29 07:00:00,2026-03-29 07:55:00,calibration,QA phantom scan,55,resolved
+245,107,2026-03-30 07:00:00,2026-03-30 12:47:00,downtime,gradient coil fault,347,open
+139,104,2026-04-04 07:00:00,2026-04-04 08:51:00,power_outage,facility power dip,111,open
+70,102,2026-04-06 07:00:00,2026-04-06 07:32:00,calibration,geometric accuracy,32,resolved
+140,104,2026-04-08 07:00:00,2026-04-08 09:07:00,power_outage,UPS failover,127,resolved
+280,108,2026-04-08 07:00:00,2026-04-08 13:32:00,downtime,helium boil-off,392,resolved
+105,103,2026-04-09 07:00:00,2026-04-09 09:51:00,power_outage,facility power dip,171,open
+209,106,2026-04-12 07:00:00,2026-04-12 09:18:00,downtime,helium boil-off,138,open
+173,105,2026-04-15 07:00:00,2026-04-15 09:06:00,power_outage,UPS failover,126,open
+35,101,2026-04-19 07:00:00,2026-04-19 15:21:00,downtime,patient table fault,501,resolved
+141,104,2026-04-23 07:00:00,2026-04-23 14:43:00,downtime,receive coil fault,463,resolved
+246,107,2026-04-23 07:00:00,2026-04-23 08:05:00,calibration,geometric accuracy,65,resolved
+288,101,2026-04-24 17:03:21,2026-04-24 18:33:21,downtime,coolant top-up,90,resolved
+71,102,2026-04-25 07:00:00,2026-04-25 12:57:00,downtime,gradient coil fault,357,resolved
+210,106,2026-04-25 07:00:00,2026-04-25 08:25:00,power_outage,facility power dip,85,resolved
+36,101,2026-04-26 07:00:00,2026-04-26 07:47:00,downtime,patient table fault,47,resolved
+247,107,2026-04-27 07:00:00,2026-04-27 10:31:00,maintenance,coolant top-up,211,resolved
+37,101,2026-05-02 07:00:00,2026-05-02 08:15:00,downtime,gradient coil fault,75,resolved
+281,108,2026-05-02 07:00:00,2026-05-02 11:29:00,downtime,helium boil-off,269,resolved
+106,103,2026-05-04 07:00:00,2026-05-04 09:52:00,maintenance,quench pipe inspection,172,resolved
+211,106,2026-05-04 07:00:00,2026-05-04 09:54:00,maintenance,gradient calibration,174,resolved
+142,104,2026-05-05 07:00:00,2026-05-05 09:03:00,power_outage,UPS failover,123,resolved
+72,102,2026-05-08 07:00:00,2026-05-08 14:15:00,downtime,software crash,435,resolved
+174,105,2026-05-08 07:00:00,2026-05-08 12:28:00,maintenance,gradient calibration,328,resolved
+38,101,2026-05-11 07:00:00,2026-05-11 13:15:00,maintenance,coolant top-up,375,resolved
+212,106,2026-05-13 07:00:00,2026-05-13 08:19:00,power_outage,facility power dip,79,resolved
+107,103,2026-05-20 07:00:00,2026-05-20 09:28:00,downtime,helium boil-off,148,resolved
+248,107,2026-05-22 07:00:00,2026-05-22 09:43:00,power_outage,facility power dip,163,resolved
+143,104,2026-05-26 07:00:00,2026-05-26 07:22:00,power_outage,facility power dip,22,resolved
+249,107,2026-05-26 07:00:00,2026-05-26 08:07:00,calibration,QA phantom scan,67,open
+213,106,2026-05-27 07:00:00,2026-05-27 14:23:00,downtime,patient table fault,443,resolved
+282,108,2026-05-27 07:00:00,2026-05-27 14:17:00,downtime,receive coil fault,437,open
+73,102,2026-05-28 07:00:00,2026-05-28 08:33:00,power_outage,UPS failover,93,resolved
+175,105,2026-06-02 07:00:00,2026-06-02 10:26:00,downtime,helium boil-off,206,resolved
+283,108,2026-06-03 07:00:00,2026-06-03 15:00:00,downtime,receive coil fault,480,resolved
+39,101,2026-06-05 07:00:00,2026-06-05 07:43:00,calibration,QA phantom scan,43,open
+214,106,2026-06-05 07:00:00,2026-06-05 07:43:00,calibration,QA phantom scan,43,open
+176,105,2026-06-06 07:00:00,2026-06-06 08:39:00,downtime,helium boil-off,99,resolved
+144,104,2026-06-10 07:00:00,2026-06-10 10:47:00,downtime,gradient coil fault,227,resolved
+250,107,2026-06-10 07:00:00,2026-06-10 10:58:00,maintenance,gradient calibration,238,resolved
+108,103,2026-06-11 07:00:00,2026-06-11 08:37:00,power_outage,facility power dip,97,resolved
+40,101,2026-06-12 07:00:00,2026-06-12 09:07:00,maintenance,coolant top-up,127,open
+74,102,2026-06-16 07:00:00,2026-06-16 07:34:00,power_outage,facility power dip,34,open
+177,105,2026-06-16 07:00:00,2026-06-16 09:56:00,downtime,helium boil-off,176,resolved
+145,104,2026-06-17 07:00:00,2026-06-17 07:46:00,calibration,QA phantom scan,46,resolved
+215,106,2026-06-18 07:00:00,2026-06-18 07:16:00,power_outage,facility power dip,16,resolved
+216,106,2026-06-25 07:00:00,2026-06-25 07:36:00,calibration,geometric accuracy,36,open
+284,108,2026-06-26 07:00:00,2026-06-26 13:45:00,maintenance,annual PM,405,resolved
+109,103,2026-06-28 07:00:00,2026-06-28 07:33:00,power_outage,facility power dip,33,resolved
+41,101,2026-06-30 07:00:00,2026-06-30 08:12:00,calibration,QA phantom scan,72,open

@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set up your lab — SQL engine, VS Code, Git | MRI Ops SQL Bootcamp</title>
+<meta name="description" content="Step-by-step lab setup for the MRI Ops SQL Bootcamp: install DuckDB on macOS, Windows or Linux, build the practice database, configure VS Code, and publish to GitHub Pages.">
+<link rel="stylesheet" href="assets/css/styles.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2334e0cf'/%3E%3Ctext x='16' y='22' font-family='monospace' font-size='14' font-weight='bold' text-anchor='middle' fill='%2304121a'%3ESQL%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <a class="brand" href="index.html">
+    <span class="brand-mark">MR</span>
+    <span>MRI Ops SQL Bootcamp<small>4 weeks · data engineering</small></span>
+  </a>
+  <button class="menu-toggle" type="button" aria-expanded="false">Menu</button>
+  <nav class="nav" aria-label="Main">
+    <a href="index.html">Overview</a>
+    <a href="setup.html">Lab setup</a>
+    <a href="postgres.html">Postgres</a>
+    <a href="week-1.html">Week 1</a>
+    <a href="week-2.html">Week 2</a>
+    <a href="week-3.html">Week 3</a>
+    <a href="week-4.html">Week 4</a>
+    <a href="problems.html">Problems</a>
+    <a href="projects.html">Projects</a>
+    <a href="capstone.html">Capstone</a>
+  </nav>
+  <span class="progress-pill" data-scope="page" title="Checklist progress on this page">
+    <span class="ring"></span>
+    <span class="js-progress-label">0%</span>
+  </span>
+</header>
+
+<div class="layout">
+  <aside class="sidebar" aria-label="Setup navigation">
+    <div class="side-group">
+      <p class="side-title">Lab setup</p>
+      <a class="side-link" href="#what-you-need"><span class="n">1</span> What you install</a>
+      <a class="side-link" href="#get-project"><span class="n">2</span> Get the project</a>
+      <a class="side-link" href="#install-duckdb"><span class="n">3</span> Install DuckDB</a>
+      <a class="side-link" href="#build-lab"><span class="n">4</span> Build the lab</a>
+      <a class="side-link" href="#verify"><span class="n">5</span> Verify it works</a>
+      <a class="side-link" href="#vscode"><span class="n">6</span> VS Code</a>
+      <a class="side-link" href="#daily-workflow"><span class="n">7</span> Daily workflow</a>
+    </div>
+    <div class="side-group">
+      <p class="side-title">Optional paths</p>
+      <a class="side-link" href="#postgres"><span class="n">8</span> PostgreSQL</a>
+      <a class="side-link" href="#motherduck"><span class="n">9</span> MotherDuck</a>
+      <a class="side-link" href="#github"><span class="n">10</span> GitHub + Pages</a>
+    </div>
+    <div class="side-group">
+      <p class="side-title">Help</p>
+      <a class="side-link" href="#troubleshooting"><span class="n">!</span> Troubleshooting</a>
+      <a class="side-link" href="#reset"><span class="n">↺</span> Reset the lab</a>
+      <a class="side-link" href="#next"><span class="n">></span> Start Week 1</a>
+    </div>
+    <div class="side-group">
+      <p class="side-title">Course</p>
+      <a class="side-link" href="index.html"><span class="n">0</span> Overview</a>
+      <a class="side-link" href="week-1.html"><span class="n">1</span> Week 1: Foundations</a>
+      <a class="side-link" href="week-2.html"><span class="n">2</span> Week 2: Modeling</a>
+      <a class="side-link" href="week-3.html"><span class="n">3</span> Week 3: Advanced SQL</a>
+      <a class="side-link" href="week-4.html"><span class="n">4</span> Week 4: Pipelines</a>
+      <a class="side-link" href="projects.html"><span class="n">P</span> Projects</a>
+      <a class="side-link" href="capstone.html"><span class="n">C</span> Capstone</a>
+    </div>
+  </aside>
+
+  <main id="main" class="content">
+    <div class="page-head">
+      <p class="eyebrow">Start here · 20–35 minutes</p>
+      <h1>Set up your lab</h1>
+      <p class="lede">
+        This page takes you from a fresh computer to a working SQL lab. You install three free tools,
+        build a practice database of 11,160 MRI exams, and run a query that proves it works.
+        No cloud account. No credit card. No server to maintain.
+      </p>
+      <div class="meta-chips">
+        <span class="chip"><strong>3</strong> tools</span>
+        <span class="chip"><strong>8</strong> commands</span>
+        <span class="chip">Engine: <strong>DuckDB</strong></span>
+        <span class="chip">Optional: <strong>PostgreSQL</strong></span>
+      </div>
+      <button class="btn btn--ghost sidebar-toggle" type="button" aria-expanded="false" style="margin-top:10px;">Show setup menu</button>
+    </div>
+
+    <div class="callout callout--tip">
+      <span class="callout-title">The short path</span>
+      <p><strong>1.</strong> Install DuckDB. <strong>2.</strong> Download or clone the project folder.
+      <strong>3.</strong> Run the build: <code>pip install duckdb pandas</code> then <code>python3 tools/build_lab.py</code>.
+      <strong>4.</strong> Run the test query and check it returns 10,731 completed exams.</p>
+      <p style="margin-bottom:0;">If you already have Python and Git, that is the whole setup. The rest of this page explains each step,
+      covers Windows and Linux details, and adds VS Code, Git, PostgreSQL and GitHub Pages.</p>
+    </div>
+
+    <!-- ============================================================ 1 -->
+    <h2 id="what-you-need">1 · What you install</h2>
+    <p>
+      Three tools are required. Everything else is optional and clearly marked. Total download is under
+      400 MB, and the practice database takes about 10 MB on disk.
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Tool</th><th>Why you need it</th><th>Required?</th></tr></thead>
+        <tbody>
+          <tr><td><strong>DuckDB</strong></td><td>The SQL engine. A single file, no server, no account.</td><td><span class="badge badge--ok">Required</span></td></tr>
+          <tr><td><strong>A terminal</strong></td><td>Run the setup commands. Already on your computer.</td><td><span class="badge badge--ok">Required</span></td></tr>
+          <tr><td><strong>VS Code</strong></td><td>Write and run <code>.sql</code> files in a proper editor.</td><td>Strongly recommended</td></tr>
+          <tr><td><strong>Git</strong></td><td>Save your work and publish a portfolio. Also used by the GitHub step.</td><td>Recommended</td></tr>
+          <tr><td>Python 3.9+</td><td>Runs the helper script that builds the database, with the <code>duckdb</code> and <code>pandas</code> packages. Optional if you use the DuckDB CLI path.</td><td>Recommended</td></tr>
+          <tr><td>Docker + PostgreSQL</td><td>Practice on a real database server instead of a local file.</td><td><span class="badge badge--violet">Optional</span></td></tr>
+          <tr><td>MotherDuck</td><td>Cloud DuckDB, for sharing the warehouse with someone else.</td><td><span class="badge badge--violet">Optional</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <dl class="kv">
+      <dt>Disk space</dt><dd>About 400 MB for the tools, 10 MB for the database, 6 MB for the CSV files.</dd>
+      <dt>Admin rights</dt><dd>Homebrew and winget may ask for permission. The Python path needs no admin rights.</dd>
+      <dt>Internet</dt><dd>Needed for installs and the first build. After that, the whole course runs offline.</dd>
+      <dt>Operating system</dt><dd>macOS 12+, Windows 10 (1809+) or a current Linux distribution.</dd>
+    </dl>
+    <div class="callout callout--mri">
+      <span class="callout-title">Why DuckDB and not a cloud warehouse</span>
+      <p>An MRI room is a fixed asset. A database should be one too. DuckDB runs inside your own process,
+      reads CSV and Parquet files directly, and needs no connection string, no password and no monthly bill.
+      For learning modelling and pipelines, that removes every excuse not to practise.</p>
+    </div>
+
+    <!-- ============================================================ 2 -->
+    <h2 id="get-project">2 · Get the project folder</h2>
+    <p>You need the course files on your computer. Choose one method.</p>
+
+    <div class="callout callout--mri">
+      <span class="callout-title">Already have the folder? Skip this section</span>
+      <p>If the course folder is already on your computer (you downloaded it, or someone sent it to you),
+      do nothing here. Go straight to <a href="#open-terminal">Open a terminal in the project folder</a> below.
+      The <code>git clone</code> command in Option A works only after the course lives in a GitHub repository
+      that you can open. The placeholder <code>YOUR-USERNAME</code> is not a real address.</p>
+    </div>
+
+    <h3>Option A — clone with Git</h3>
+    <div class="code">
+      <div class="code-head"><span class="lang">bash</span><span>macOS · Linux · Windows PowerShell</span></div>
+      <pre><code>git clone https://github.com/YOUR-USERNAME/mri-ops-sql-bootcamp.git
+cd mri-ops-sql-bootcamp</code></pre>
+    </div>
+    <p class="small muted">Replace <code>YOUR-USERNAME</code> with the GitHub account that hosts the course repository.
+    If the repository does not exist yet, push your copy first (see <a href="#github">section 10</a>), or use Option B.
+    After the first clone, use <code>git pull</code> to get updates.</p>
+
+    <h3>Option B — download a ZIP</h3>
+    <ol class="steps">
+      <li><b>Open the repository page</b><br>Click the green <strong>Code</strong> button, then <strong>Download ZIP</strong>.</li>
+      <li><b>Unzip it</b><br>macOS: double-click the file. Windows: right-click, then <strong>Extract All</strong>.</li>
+      <li><b>Move the folder somewhere simple</b><br>Use a path like <code>~/projects/mri-ops-sql-bootcamp</code> (macOS/Linux) or <code>C:\projects\mri-ops-sql-bootcamp</code> (Windows).</li>
+      <li><b>Open a terminal in that folder</b><br>See the table below. Every later command assumes you are inside it.</li>
+    </ol>
+
+    <div class="callout callout--warn">
+      <span class="callout-title">Do not put the folder in a synced drive</span>
+      <p>Avoid OneDrive, iCloud Drive, Google Drive and Dropbox folders. Sync tools lock files while they upload them,
+      and DuckDB keeps a small write-ahead log next to the database. A sync service can corrupt the file or slow every query.
+      Use a plain local folder such as <code>~/projects</code>.</p>
+    </div>
+
+    <h3 id="open-terminal">Open a terminal in the project folder</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>System</th><th>How</th><th>Check</th></tr></thead>
+        <tbody>
+          <tr><td>macOS</td><td>Terminal app, type <code>cd </code>, drag the folder onto the window, press Return.</td><td><code>pwd</code></td></tr>
+          <tr><td>Windows</td><td>Open the folder in File Explorer, click the address bar, type <code>powershell</code>, press Enter. Or Shift + right-click the folder, then <strong>Open in Terminal</strong>.</td><td><code>Get-Location</code></td></tr>
+          <tr><td>Linux</td><td>Right-click inside the folder, then <strong>Open in Terminal</strong>.</td><td><code>pwd</code></td></tr>
+          <tr><td>VS Code</td><td>File › Open Folder, then Terminal › New Terminal. The terminal starts in the project folder.</td><td><code>ls</code> or <code>dir</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Your check command should print the folder path, and <code>ls</code> (or <code>dir</code> on Windows) should show <code>index.html</code>, <code>sql</code>, <code>data</code> and <code>tools</code>.</p>
+
+    <!-- ============================================================ 3 -->
+    <h2 id="install-duckdb">3 · Install DuckDB</h2>
+    <p>
+      DuckDB comes in two parts, and this trips people up. The <strong>CLI</strong> is the <code>duckdb</code> command
+      you type in a terminal. The <strong>Python package</strong> is what <code>pip install duckdb</code> gives you, and it is
+      what the build script uses. You can install both, or only the Python package and still finish the course.
+    </p>
+    <div class="callout callout--tip">
+      <span class="callout-title">Pick one path, not both</span>
+      <p><strong>Path 1 (simplest):</strong> Python package only. Build the database with <code>python3 tools/build_lab.py</code>.
+      <strong>Path 2 (no Python):</strong> DuckDB CLI only. Build the database with the <code>.read</code> commands in section 4.</p>
+    </div>
+
+    <h3>macOS</h3>
+    <ol class="steps">
+      <li><b>Check for Homebrew</b><br>Homebrew is a package manager for macOS. Run <code>brew --version</code>. If you get "command not found", install Homebrew first from <code>brew.sh</code>.</li>
+      <li><b>Install DuckDB</b></li>
+      <li><b>Check the version</b></li>
+    </ol>
+    <div class="code">
+      <div class="code-head"><span class="lang">bash</span><span>macOS</span></div>
+      <pre><code>brew install duckdb
+duckdb --version</code></pre>
+    </div>
+    <p>Expected output: a version line such as <code>v2.0.1</code>. Your exact number can be newer and that is fine.</p>
+    <p>No Homebrew? Use the official install script instead. It puts the binary in <code>~/.duckdb/cli/latest/</code> and prints the path.</p>
+    <div class="code">
+      <div class="code-head"><span class="lang">bash</span><span>macOS without Homebrew</span></div>
+      <pre><code>curl https://install.duckdb.org | bash
+~/.duckdb/cli/latest/duckdb --version</code></pre>
+    </div>
+
+    <h3>Windows (PowerShell)</h3>
+    <ol class="steps">
+      <li><b>Check winget</b><br>Windows 11 and recent Windows 10 ship with it. Run <code>winget --version</code>. If it is missing, install "App Installer" from the Microsoft Store.</li>
+      <li><b>Install DuckDB</b><br>The package id is <code>DuckDB.cli</code>.</li>
+      <li><b>Open a new terminal, then check</b><br>A new window is required so the PATH update is visible.</li>
+    </ol>
+    <div class="code">
+      <div class="code-head"><span class="lang">powershell</span><span>Windows</span></div>
+      <pre><code>winget install -e --id DuckDB.cli
+duckdb --version</code></pre>
+    </div>
+    <p>
+      If <code>winget</code> is not available, download the ZIP from the DuckDB releases page
+      (<code>duckdb_cli-windows-amd64.zip</code> for a normal PC, <code>-arm64</code> for an ARM laptop).
+      Unzip it to a folder such as <code>C:\tools\duckdb</code>, then add that folder to your user PATH:
+      Start menu › "Edit environment variables for your account" › <strong>Path</strong> › Edit › New › paste the folder.
+      Open a new terminal and run <code>duckdb --version</code>.
+    </p>
+
+    <h3>Linux</h3>
+    <div class="code">
+      <div class="code-head"><span class="lang">bash</span><span>Linux</span></div>
+      <pre><code>curl https://install.duckdb.org | bash
+~/.duckdb/cli/latest/duckdb --version
+
+# optional: put it on your PATH
+export PATH="$HOME/.duckdb/cli/latest:$PATH"</code></pre>
+    </div>
+    <p class="small muted">Add the <code>export</code> line to <code>~/.bashrc</code> or <code>~/.zshrc</code> to keep it after a restart.
+    If you use Arch or Debian package mirrors, a distribution package works too, but it is often older than the official build.</p>
+
+    <h3>The Python package (needed by the build script)</h3>
+    <div class="code">
+      <div class="code-head"><span class="lang">bash</span><span>macOS · Linux</span></div>
+      <pre><code>python3 --version
+python3 -m venv .venv
+source .venv/bin/activate
+pip install duckdb pandas
+python -c "import duckdb, pandas; print(duckdb.__version__)"</code></pre>
+    </div>
+    <div class="code">
+      <div class="code-head"><span class="lang">powershell</span><span>Windows</span></div>
+      <pre><code>py -3 --version
+py -3 -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install duckdb pandas
+python -c "import duckdb, pandas; print(duckdb.__version__)"</code></pre>
+    </div>
+    <p>Expected output: a version such as <code>2.0.1</code>. <code>pandas</code> is not used for SQL. The build script prints summary
+tables, and it needs pandas to format them. If PowerShell blocks the activate script, run
+    <code>Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass</code> once in that window, then activate again.</p>
+    <div class="callout callout--warn">
+      <span class="callout-title">If "duckdb" is not found</span>
+      <p>Close the terminal and open a new one. PATH changes only apply to new windows.
+      If it still fails, run the binary by its full path (<code>~/.duckdb/cli/latest/duckdb</code>) to confirm the install worked,
+      then fix PATH. Section 11 lists the other common causes.</p>
+    </div>
+
+    <!-- ============================================================ 4 -->
+    <h2 id="build-lab">4 · Build the lab database</h2>
+    <p>
+      The build creates <code>mri_ops.duckdb</code> in the project folder. That single file holds every table
+      used in the four weeks: raw source tables, staging views, the star schema and the marts.
+    </p>
+
+    <h3>Path 1 — one command with Python</h3>
+    <div class="code">
+      <div class="code-head"><span class="lang">bash</span><span>macOS · Linux (venv active)</span></div>
+      <pre><code>python3 tools/build_lab.py</code></pre>
+    </div>
+    <div class="code">
+      <div class="code-head"><span class="lang">powershell</span><span>Windows (venv active)</span></div>
+      <pre><code>python tools/build_lab.py</code></pre>
+    </div>
+    <p>The script runs five files in order and writes <code>docs/data-profile.md</code>. Expected output starts like this:</p>
+    <div class="code">
+      <div class="code-head"><span class="lang">text</span><span>expected output</span></div>
+      <pre><code>ran sql/01_create_schema.sql
+ran sql/02_load_raw.sql
+ran sql/10_build_staging.sql
+ran sql/20_build_warehouse.sql
+ran sql/30_build_marts.sql
+...
+wrote docs/data-profile.md</code></pre>
+    </div>
+    <p>If <code>data/csv/</code> is empty or missing, regenerate the source files first. It takes a few seconds and uses a fixed random seed, so your numbers match the course.</p>
+    <div class="code">
+      <div class="code-head"><span class="lang">bash</span><span>optional</span></div>
+      <pre><code>python3 tools/generate_dataset.py</code></pre>
+    </div>
+
+    <h3>Path 2 — the DuckDB CLI, no Python</h3>
+    <p>Start the shell on the database file, then run the scripts with the <code>.read</code> dot command. The prompt changes to <code>D</code> while you are inside.</p>
+    <div class="code">
+      <div class="code-head"><span class="lang">text</span><span>DuckDB shell</span></div>
+      <pre><code>duckdb mri_ops.duckdb
+
+D .read sql/01_create_schema.sql
+D .read sql/02_load_raw.sql
+D .read sql/03_verify.sql
+D .read sql/10_build_staging.sql
+D .read sql/20_build_warehouse.sql
+D .read sql/30_build_marts.sql
+D .quit</code></pre>
+    </div>
+    <p class="small muted">
+      Some DuckDB builds accept a one-liner: <code>duckdb mri_ops.duckdb -c ".read sql/01_create_schema.sql"</code>.
+      If your build rejects dot commands with <code>-c</code>, use the interactive form above. It always works.
+    </p>
+    <div class="callout callout--warn">
+      <span class="callout-title">Run from the project root</span>
+      <p>The CSV paths in <code>sql/02_load_raw.sql</code> are relative: <code>data/csv/exams.csv</code>.
+      Run the scripts from the folder that contains <code>data</code> and <code>sql</code>, or you will get
+      "No files found that match the pattern".</p>
+    </div>
+
+    <h3>What the build produces</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Table</th><th>Rows</th><th>Created by</th></tr></thead>
+        <tbody>
+          <tr><td><code>raw.sites</code></td><td>3</td><td><code>01</code> + <code>02</code></td></tr>
+          <tr><td><code>raw.scanners</code></td><td>8</td><td><code>01</code> + <code>02</code></td></tr>
+          <tr><td><code>raw.protocols</code></td><td>29</td><td><code>01</code> + <code>02</code></td></tr>
+          <tr><td><code>raw.staff</code></td><td>57</td><td><code>01</code> + <code>02</code></td></tr>
+          <tr><td><code>raw.patients</code></td><td>2,600</td><td><code>01</code> + <code>02</code></td></tr>
+          <tr><td><code>raw.exams</code></td><td>11,160</td><td><code>01</code> + <code>02</code></td></tr>
+          <tr><td><code>raw.series</code></td><td>69,039</td><td><code>01</code> + <code>02</code></td></tr>
+          <tr><td><code>raw.reports</code></td><td>10,578</td><td><code>01</code> + <code>02</code></td></tr>
+          <tr><td><code>raw.scanner_events</code></td><td>290</td><td><code>01</code> + <code>02</code></td></tr>
+          <tr><td><code>raw.contrast_injections</code></td><td>4,412</td><td><code>01</code> + <code>02</code></td></tr>
+          <tr><td><code>raw.pacs_metadata</code></td><td>2,500</td><td><code>01</code> + <code>02</code></td></tr>
+          <tr><td><code>raw.exams_incremental</code></td><td>465</td><td><code>01</code> + <code>02</code></td></tr>
+          <tr><td><code>staging.*</code></td><td>views</td><td><code>10</code></td></tr>
+          <tr><td><code>wh.*</code></td><td>5 tables</td><td><code>20</code></td></tr>
+          <tr><td><code>marts.*</code></td><td>5 tables</td><td><code>30</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small muted">Weeks 1 and 2 only need <code>raw</code>. The warehouse and mart tables are built in Week 2 and Week 3,
+    and the reference scripts are there so you can compare your own build with a working one.</p>
+
+    <!-- ============================================================ 5 -->
+    <h2 id="verify">5 · Verify it works</h2>
+    <p>Open the shell and run these three checks. They must match exactly.</p>
+    <div class="code code--sql">
+      <div class="code-head"><span class="lang">sql</span><span>smoke test 1</span></div>
+      <pre><code>SELECT count(*) AS completed_exams
+FROM raw.exams
+WHERE status = 'completed';</code></pre>
+    </div>
+    <p>Expected: <strong>10,731</strong>.</p>
+
+    <div class="code code--sql">
+      <div class="code-head"><span class="lang">sql</span><span>smoke test 2</span></div>
+      <pre><code>SELECT round(avg(date_diff('minute', started_at, ended_at)), 1) AS avg_scan_minutes
+FROM raw.exams
+WHERE status = 'completed'
+  AND started_at IS NOT NULL
+  AND ended_at IS NOT NULL;</code></pre>
+    </div>
+    <p>Expected: <strong>52.8</strong>.</p>
+
+    <div class="code code--sql">
+      <div class="code-head"><span class="lang">sql</span><span>smoke test 3</span></div>
+      <pre><code>SELECT status, count(*) AS exams
+FROM raw.exams
+GROUP BY status
+ORDER BY exams DESC;</code></pre>
+    </div>
+    <div class="table-wrap">
+      <table class="results">
+        <thead><tr><th>status</th><th>exams</th></tr></thead>
+        <tbody>
+          <tr><td>completed</td><td>10,731</td></tr>
+          <tr><td>cancelled</td><td>321</td></tr>
+          <tr><td>no-show</td><td>108</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The three counts add up to 11,160. If all three tests match, your lab is ready and you can start Week 1.</p>
+    <div class="callout callout--warn">
+      <span class="callout-title">If a number is different</span>
+      <p>First check that you are in the right folder and that the build finished without errors. Then confirm you did not run
+      <code>tools/generate_dataset.py</code> with a different seed. The last resort is a clean rebuild: section 12.</p>
+    </div>
+
+    <ul class="checklist">
+      <li><input type="checkbox" data-task-id="setup-1" id="setup-1"><label for="setup-1">I am in the project folder in a terminal and <code>ls</code> shows <code>sql</code>, <code>data</code> and <code>tools</code>.</label></li>
+      <li><input type="checkbox" data-task-id="setup-2" id="setup-2"><label for="setup-2"><code>duckdb --version</code> prints a version, or the Python package answers with a version.</label></li>
+      <li><input type="checkbox" data-task-id="setup-3" id="setup-3"><label for="setup-3"><code>mri_ops.duckdb</code> exists and is about 10 MB.</label></li>
+      <li><input type="checkbox" data-task-id="setup-4" id="setup-4"><label for="setup-4">Smoke test 1 returns 10,731.</label></li>
+      <li><input type="checkbox" data-task-id="setup-5" id="setup-5"><label for="setup-5">Smoke test 2 returns 52.8.</label></li>
+      <li><input type="checkbox" data-task-id="setup-6" id="setup-6"><label for="setup-6">Smoke test 3 returns 10,731 / 321 / 108.</label></li>
+      <li><input type="checkbox" data-task-id="setup-7" id="setup-7"><label for="setup-7">I can open <code>mri_ops.duckdb</code> again and run a query in a new session.</label></li>
+    </ul>
+
+    <!-- ============================================================ 6 -->
+    <h2 id="vscode">6 · VS Code, configured for SQL</h2>
+    <p>
+      You can finish the course with any text editor and a terminal. VS Code is worth ten minutes because
+      it gives you a file tree, a terminal in the same window, and a SQL result panel.
+    </p>
+
+    <h3>Install and open the project</h3>
+    <ol class="steps">
+      <li><b>Install VS Code</b><br>Download from <code>code.visualstudio.com</code> for macOS, Windows or Linux.</li>
+      <li><b>Open the folder</b><br>File › Open Folder, then choose the project folder. Accept the trust prompt.</li>
+      <li><b>Open the terminal</b><br>Terminal › New Terminal, or <code>Ctrl + `</code> (<code>Cmd + `</code>). It opens in the project folder.</li>
+      <li><b>Install extensions</b><br>Click the Extensions icon, or press <code>Ctrl/Cmd + Shift + X</code>.</li>
+    </ol>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Extension</th><th>Publisher</th><th>What it gives you</th></tr></thead>
+        <tbody>
+          <tr><td><strong>DuckDB</strong></td><td>MotherDuck</td><td>Connect to <code>mri_ops.duckdb</code> and see query results in a table panel.</td></tr>
+          <tr><td><strong>SQLTools</strong></td><td>Matheus Teixeira</td><td>Optional. A general SQL client, useful later for the PostgreSQL path.</td></tr>
+          <tr><td><strong>GitLens</strong></td><td>GitKraken</td><td>Shows who changed which line, and when. Useful once you work in a team.</td></tr>
+          <tr><td><strong>Rainbow CSV</strong></td><td>mechatroner</td><td>Colours CSV columns, so <code>data/csv/exams.csv</code> is readable.</td></tr>
+          <tr><td>Python</td><td>Microsoft</td><td>Only if you use the Python path. Finds your <code>.venv</code> automatically.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Connect the DuckDB extension</h3>
+    <ol class="steps">
+      <li><b>Open the Command Palette</b><br><code>Ctrl/Cmd + Shift + P</code>.</li>
+      <li><b>Find the DuckDB command</b><br>Type <code>DuckDB</code>. Look for a command that adds or opens a database file.</li>
+      <li><b>Choose <code>mri_ops.duckdb</code></b><br>It is in the project root. The extension shows your tables in a sidebar.</li>
+      <li><b>Run a query</b><br>Open a <code>.sql</code> file, select a statement, and press <code>Ctrl/Cmd + Enter</code>. The result appears in a panel.</li>
+    </ol>
+    <p class="small muted">Extension command names change between releases. If the exact label differs,
+    read the extension's own README page. The terminal path in section 7 always works.</p>
+
+    <h3>Recommended settings</h3>
+    <p>Open Settings as JSON (Command Palette › "Open User Settings (JSON)") and add this. Merge it with what you already have; do not replace the file.</p>
+    <div class="code">
+      <div class="code-head"><span class="lang">json</span><span>settings.json</span></div>
+      <pre><code>{
+  "files.associations": {
+    "*.sql": "sql"
+  },
+  "[sql]": {
+    "editor.formatOnSave": false,
+    "editor.wordWrap": "on"
+  },
+  "editor.wordWrap": "on",
+  "files.trimTrailingWhitespace": true,
+  "files.insertFinalNewline": true,
+  "sqlTools.showConnectionInfo": false,
+  "terminal.integrated.defaultProfile.osx": "zsh",
+  "terminal.integrated.defaultProfile.windows": "PowerShell"
+}</code></pre>
+    </div>
+    <p class="small muted">Format on save is off for SQL on purpose. An auto-formatter can reflow the aligned
+    <code>CASE</code> blocks and CTEs you will write, which makes your diffs noisy.</p>
+
+    <h3>Run a <code>.sql</code> file from the terminal</h3>
+    <div class="code">
+      <div class="code-head"><span class="lang">bash</span><span>macOS · Linux</span></div>
+      <pre><code>duckdb mri_ops.duckdb -c ".read week-01-capacity/snapshot.sql"</code></pre>
+    </div>
+    <div class="code">
+      <div class="code-head"><span class="lang">powershell</span><span>Windows</span></div>
+      <pre><code>duckdb mri_ops.duckdb -c ".read .\week-01-capacity\snapshot.sql"</code></pre>
+    </div>
+    <p>Prefer the Python route? It works with the same file and needs no CLI:</p>
+    <div class="code">
+      <div class="code-head"><span class="lang">bash</span><span>Python runner</span></div>
+      <pre><code>python3 -c "import duckdb; print(duckdb.sql(open('snapshot.sql').read()).df())"</code></pre>
+    </div>
+
+    <h3>A task that rebuilds the lab</h3>
+    <p>Create <code>.vscode/tasks.json</code> in the project (VS Code can create the folder for you: Terminal › Configure Tasks).</p>
+    <div class="code">
+      <div class="code-head"><span class="lang">json</span><span>tasks.json</span></div>
+      <pre><code>{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Build lab database",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/bin/python tools/build_lab.py",
+      "problemMatcher": []
+    },
+    {
+      "label": "Run current SQL file",
+      "type": "shell",
+      "command": "duckdb mri_ops.duckdb -c \".read ${relativeFile}\"",
+      "problemMatcher": []
+    }
+  ]
+}</code></pre>
+    </div>
+    <p class="small muted">On Windows, change the first command to <code>${workspaceFolder}\\.venv\\Scripts\\python.exe tools/build_lab.py</code>.
+    Run a task with <code>Ctrl/Cmd + Shift + B</code> or Command Palette › "Run Task".</p>
+
+    <h3>Eight shortcuts worth learning</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Action</th><th>macOS</th><th>Windows / Linux</th></tr></thead>
+        <tbody>
+          <tr><td>Open file by name</td><td><code>Cmd + P</code></td><td><code>Ctrl + P</code></td></tr>
+          <tr><td>Command palette</td><td><code>Cmd + Shift + P</code></td><td><code>Ctrl + Shift + P</code></td></tr>
+          <tr><td>Toggle terminal</td><td><code>Cmd + `</code></td><td><code>Ctrl + `</code></td></tr>
+          <tr><td>Search all files</td><td><code>Cmd + Shift + F</code></td><td><code>Ctrl + Shift + F</code></td></tr>
+          <tr><td>Comment the line</td><td><code>Cmd + /</code></td><td><code>Ctrl + /</code></td></tr>
+          <tr><td>Move a line up or down</td><td><code>Option + ↑ / ↓</code></td><td><code>Alt + ↑ / ↓</code></td></tr>
+          <tr><td>Rename a symbol</td><td><code>F2</code></td><td><code>F2</code></td></tr>
+          <tr><td>Multi-cursor on next match</td><td><code>Cmd + D</code></td><td><code>Ctrl + D</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- ============================================================ 7 -->
+    <h2 id="daily-workflow">7 · Your daily loop</h2>
+    <p>Follow the same five steps every lab day. It takes two minutes and builds a portfolio as a side effect.</p>
+    <ol class="steps">
+      <li><b>Open the folder in VS Code</b><br>File › Open Recent, or <code>code .</code> from the terminal.</li>
+      <li><b>Pull the latest course files</b><br><code>git pull</code>. If you downloaded a ZIP, skip this step.</li>
+      <li><b>Open or create today's <code>.sql</code> file</b><br>Keep one file per day: <code>week-01/day-02.sql</code>. Write a comment at the top with the date and the question.</li>
+      <li><b>Run your query and inspect the result</b><br>Copy the query into the DuckDB shell, or use the extension panel. Look at the row count, not just the first row.</li>
+      <li><b>Save and commit</b><br>Save the file, then commit with a message that says what you learned or changed.</li>
+    </ol>
+    <div class="code">
+      <div class="code-head"><span class="lang">bash</span><span>git commands</span></div>
+      <pre><code>git status
+git add week-01/day-02.sql
+git commit -m "Add Day 2 filters and wait-band counts"
+git push</code></pre>
+    </div>
+    <div class="callout callout--tip">
+      <span class="callout-title">Commit messages that help future you</span>
+      <p>Write what changed and why, in the imperative: "Add wait-band query for STAT exams".
+      Avoid "update", "fix" and "stuff". Six months from now, <code>git log</code> is the only memory you have.</p>
+    </div>
+    <ul class="checklist">
+      <li><input type="checkbox" data-task-id="setup-8" id="setup-8"><label for="setup-8">VS Code opens the project folder and the terminal starts in it.</label></li>
+      <li><input type="checkbox" data-task-id="setup-9" id="setup-9"><label for="setup-9">I can run a query from a <code>.sql</code> file without leaving the editor.</label></li>
+      <li><input type="checkbox" data-task-id="setup-10" id="setup-10"><label for="setup-10">I made my first commit with a message that explains the change.</label></li>
+    </ul>
+
+    <!-- ============================================================ 8 -->
+    <h2 id="postgres">8 · Optional: PostgreSQL, quick look or full track</h2>
+    <p>
+      DuckDB is an analytical file database. PostgreSQL is a server: many users, transactions, permissions.
+      Real hospital systems look more like PostgreSQL. If you want that experience, run it in Docker so you can
+      delete it without touching your laptop.
+    </p>
+    <div class="callout callout--tip">
+      <span class="callout-title">Want the whole course on PostgreSQL?</span>
+      <p>This section is a ten-minute peek. For the full alternative path, with tested build scripts for all four
+      weeks and a syntax map for every DuckDB function the course uses, open the
+      <a href="postgres.html">PostgreSQL track</a>. You can choose either engine before Week 1.</p>
+    </div>
+    <div class="callout callout--warn">
+      <span class="callout-title">The course pages are written for DuckDB</span>
+      <p>Everything in Weeks 1–4 runs on DuckDB as written. PostgreSQL needs small syntax changes, listed below.
+      The <a href="postgres.html">PostgreSQL track</a> lists all of them and has the translated scripts.</p>
+    </div>
+
+    <h3>The compose file</h3>
+    <p>Save this as <code>docker-compose.yml</code> in a separate folder such as <code>~/pg-lab</code>. Do not put it in the course folder.</p>
+    <div class="code">
+      <div class="code-head"><span class="lang">yaml</span><span>docker-compose.yml</span></div>
+      <pre><code>services:
+  db:
+    image: postgres:16
+    container_name: mri_pg
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mri
+      POSTGRES_PASSWORD: change_me_locally
+      POSTGRES_DB: mri_ops
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:</code></pre>
+    </div>
+    <ol class="steps">
+      <li><b>Start the server</b><br>Run <code>docker compose up -d</code> in the folder that holds the compose file.</li>
+      <li><b>Check it is healthy</b><br><code>docker compose ps</code> should show a running container.</li>
+      <li><b>Connect</b><br>Use <code>psql</code> inside the container, or point SQLTools at <code>localhost:5432</code>.</li>
+      <li><b>Load the CSVs</b><br>PostgreSQL needs <code>\copy</code> with a client-side path, and empty strings are not nulls by default, so read the load script before you run it.</li>
+      <li><b>Stop without deleting data</b><br><code>docker compose stop</code>. Delete everything with <code>docker compose down -v</code>.</li>
+    </ol>
+    <div class="code">
+      <div class="code-head"><span class="lang">bash</span><span>psql</span></div>
+      <pre><code>docker exec -it mri_pg psql -U mri -d mri_ops
+
+mri_ops=# \dt
+mri_ops=# SELECT version();
+mri_ops=# \q</code></pre>
+    </div>
+
+    <h3>Three differences that matter for this course</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Topic</th><th>DuckDB (course)</th><th>PostgreSQL 16</th></tr></thead>
+        <tbody>
+          <tr><td>Upsert</td><td><code>INSERT ... ON CONFLICT</code></td><td>Same, plus <code>MERGE INTO</code> from version 15</td></tr>
+          <tr><td>Percentiles</td><td><code>quantile_cont(x, 0.9)</code></td><td><code>percentile_cont(0.9) WITHIN GROUP (ORDER BY x)</code></td></tr>
+          <tr><td>Loading CSV</td><td><code>COPY t FROM 'data/csv/x.csv' (HEADER)</code></td><td><code>\copy t FROM 'x.csv' CSV HEADER</code> from psql</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small muted">Also note: PostgreSQL has no <code>SUMMARIZE</code>, and <code>date_diff</code> becomes subtraction with <code>EXTRACT(EPOCH FROM ...)</code> or the <code>age()</code> function.</p>
+
+    <!-- ============================================================ 9 -->
+    <h2 id="motherduck">9 · Optional: MotherDuck (cloud DuckDB)</h2>
+    <p>
+      MotherDuck hosts DuckDB databases in the cloud. You get the same SQL, but a teammate can query the same
+      warehouse from their laptop. That is the use case: sharing, not speed.
+    </p>
+    <ol class="steps">
+      <li><b>Create a free account</b><br>Go to <code>motherduck.com</code> and sign up. The free tier is enough for this course.</li>
+      <li><b>Connect from your local DuckDB</b><br>Run the commands below. The first run installs the extension.</li>
+      <li><b>Create a cloud database</b><br><code>CREATE DATABASE mri_ops;</code> then copy a table: <code>CREATE TABLE mri_ops.wh.fact_exam AS SELECT * FROM wh.fact_exam;</code></li>
+      <li><b>Share it</b><br>Use the sharing option in the web UI to give a teammate read access.</li>
+    </ol>
+    <div class="code">
+      <div class="code-head"><span class="lang">sql</span><span>DuckDB shell</span></div>
+      <pre><code>INSTALL motherduck;
+LOAD motherduck;
+ATTACH 'md:';          -- opens a browser window to sign in
+
+CREATE DATABASE IF NOT EXISTS mri_ops;
+CREATE SCHEMA IF NOT EXISTS mri_ops.wh;
+CREATE OR REPLACE TABLE mri_ops.wh.fact_exam AS
+SELECT * FROM wh.fact_exam;
+
+SELECT count(*) FROM mri_ops.wh.fact_exam;</code></pre>
+    </div>
+    <p class="small muted">A cloud account is never required to finish the course. If a lesson mentions MotherDuck,
+    the local equivalent always works too.</p>
+
+    <!-- ============================================================ 10 -->
+    <h2 id="github">10 · GitHub and GitHub Pages</h2>
+    <p>
+      GitHub stores your work and publishes the course site. The repository already contains
+      <code>.github/workflows/pages.yml</code> and an empty <code>.nojekyll</code> file, so publishing is a few clicks.
+    </p>
+
+    <h3>First push</h3>
+    <div class="code">
+      <div class="code-head"><span class="lang">bash</span><span>one-time setup</span></div>
+      <pre><code>git config --global user.name "Your Name"
+git config --global user.email "you@example.com"
+
+git init
+git add .
+git commit -m "Initial commit: MRI Ops SQL Bootcamp"
+git branch -M main
+git remote add origin https://github.com/YOUR-USERNAME/mri-ops-sql-bootcamp.git
+git push -u origin main</code></pre>
+    </div>
+    <p>Create the empty repository on GitHub first (no README, no licence, so the first push does not conflict).</p>
+
+    <h3>Publish the site</h3>
+    <ol class="steps">
+      <li><b>Open Settings</b><br>In your repository, click <strong>Settings</strong>.</li>
+      <li><b>Open Pages</b><br>In the left menu, click <strong>Pages</strong>.</li>
+      <li><b>Choose the source</b><br>Under "Build and deployment", set Source to <strong>Deploy from a branch</strong>, Branch to <strong>main</strong>, folder to <strong>/ (root)</strong>. Save.</li>
+      <li><b>Wait, then open the URL</b><br>After a minute the page shows your address: <code>https://YOUR-USERNAME.github.io/mri-ops-sql-bootcamp/</code>.</li>
+    </ol>
+    <p>
+      The included workflow (<code>.github/workflows/pages.yml</code>) does the same job on every push to <code>main</code>.
+      If you enable it, set Settings › Pages › Source to <strong>GitHub Actions</strong> instead of a branch.
+      Use one method, not both.
+    </p>
+    <div class="callout callout--tip">
+      <span class="callout-title">The same recipe for your portfolio</span>
+      <p>Create a second repository named <code>YOUR-USERNAME.github.io</code>. Pages publishes it at the root of your domain.
+      Put your project READMEs there, or a small site that links to each one. Recruiters read that page, not your commit history.</p>
+    </div>
+    <p class="small muted"><code>.nojekyll</code> exists so GitHub serves the <code>assets/</code> folder unchanged.
+    Without it, Jekyll would try to process the site and some files would disappear.</p>
+
+    <!-- ============================================================ 11 -->
+    <h2 id="troubleshooting">11 · Troubleshooting</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Symptom</th><th>Cause</th><th>Fix</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><code>duckdb: command not found</code></td>
+            <td>The binary is installed but not on PATH, or the terminal is old.</td>
+            <td>Open a new terminal. Run the full path (<code>~/.duckdb/cli/latest/duckdb --version</code>). If that works, add the folder to PATH.</td>
+          </tr>
+          <tr>
+            <td><code>permission denied</code> on a script or binary</td>
+            <td>The file was downloaded without execute permission, or macOS quarantined it.</td>
+            <td><code>chmod +x ./duckdb</code>. On macOS, also allow it in System Settings › Privacy &amp; Security.</td>
+          </tr>
+          <tr>
+            <td><code>python3: command not found</code> (Windows)</td>
+            <td>Windows calls it <code>py</code>, not <code>python3</code>.</td>
+            <td>Use <code>py -3 tools/build_lab.py</code>, or <code>python tools/build_lab.py</code> inside an active venv.</td>
+          </tr>
+          <tr>
+            <td><code>pip: command not found</code></td>
+            <td>The venv is not active, or pip is not exposed.</td>
+            <td>Activate the venv, then use <code>python -m pip install duckdb pandas</code>.</td>
+          </tr>
+          <tr>
+            <td><code>ModuleNotFoundError: No module named 'numpy'</code> or <code>'pandas'</code></td>
+            <td>Only the DuckDB package is installed. The build script formats its summary with pandas.</td>
+            <td><code>pip install pandas</code>, then run the build again. Or use the CLI path in section 4, which needs no Python.</td>
+          </tr>
+          <tr>
+            <td><code>No files found that match the pattern "data/csv/exams.csv"</code></td>
+            <td>You ran the script from the wrong folder.</td>
+            <td><code>cd</code> into the folder that contains <code>data</code> and <code>sql</code>, then run again.</td>
+          </tr>
+          <tr>
+            <td><code>Catalog Error: Table with name raw.exams does not exist</code></td>
+            <td>The build did not run, or you opened a different database file.</td>
+            <td>Run <code>python3 tools/build_lab.py</code> from the project root, and check you opened <code>mri_ops.duckdb</code>, not an empty file.</td>
+          </tr>
+          <tr>
+            <td><code>IO Error: Could not set lock on file</code></td>
+            <td>Two programs have the database open, for example VS Code and a terminal.</td>
+            <td>Close one of them. DuckDB allows one writer at a time. For read-only checks use <code>duckdb -readonly mri_ops.duckdb</code>.</td>
+          </tr>
+          <tr>
+            <td><code>fatal: detected dubious ownership in repository</code></td>
+            <td>Git does not trust the folder owner (common in shared or copied folders).</td>
+            <td>Run <code>git config --global --add safe.directory /full/path/to/project</code>.</td>
+          </tr>
+          <tr>
+            <td><code>bind: address already in use</code> on port 5432</td>
+            <td>A local PostgreSQL server is already running.</td>
+            <td>Stop it, or change the compose mapping to <code>"5433:5432"</code> and connect on port 5433.</td>
+          </tr>
+          <tr>
+            <td>Windows path errors with backslashes</td>
+            <td>PowerShell treats <code>\</code> as an escape in some contexts.</td>
+            <td>Quote the path: <code>".\sql\02_load_raw.sql"</code>. Or use forward slashes; PowerShell accepts them.</td>
+          </tr>
+          <tr>
+            <td>PowerShell blocks <code>Activate.ps1</code></td>
+            <td>Execution policy.</td>
+            <td><code>Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass</code> in that window, then activate again.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- ============================================================ 12 -->
+    <h2 id="reset">12 · Reset or uninstall</h2>
+    <p>A clean rebuild takes about 20 seconds and fixes most strange states.</p>
+    <div class="code">
+      <div class="code-head"><span class="lang">bash</span><span>macOS · Linux</span></div>
+      <pre><code>rm mri_ops.duckdb
+python3 tools/build_lab.py</code></pre>
+    </div>
+    <div class="code">
+      <div class="code-head"><span class="lang">powershell</span><span>Windows</span></div>
+      <pre><code>Remove-Item mri_ops.duckdb
+python tools/build_lab.py</code></pre>
+    </div>
+    <div class="callout callout--warn">
+      <span class="callout-title">This deletes your practice database</span>
+      <p><code>mri_ops.duckdb</code> holds only what the build script creates, plus any table you made by hand.
+      Before you delete it, export anything you want to keep:
+      <code>COPY my_table TO 'my_table.csv' (HEADER)</code>.</p>
+    </div>
+    <p>To remove DuckDB itself:</p>
+    <div class="code">
+      <div class="code-head"><span class="lang">bash</span><span>uninstall</span></div>
+      <pre><code># macOS (Homebrew)
+brew uninstall duckdb
+
+# Windows
+winget uninstall DuckDB.cli
+
+# Linux with the install script
+rm -rf ~/.duckdb/cli
+
+# Python package inside this project only
+rm -rf .venv</code></pre>
+    </div>
+    <p class="small muted">Deleting <code>.venv</code> is safe and reversible. Rebuild it with the commands in section 3.</p>
+
+    <!-- ============================================================ 13 -->
+    <h2 id="next">13 · Start the course</h2>
+    <p>
+      Your lab is ready. Week 1 starts with the exam table and ends with a small project you can show someone.
+      Keep this page open in a second tab for the first week; the commands become muscle memory after that.
+    </p>
+    <div class="callout callout--mri">
+      <span class="callout-title">First session plan</span>
+      <p>Day 1 takes about an hour. Run every walkthrough query yourself, even the ones that look obvious.
+      Type them rather than copying, at least for the first week. The typos teach you the error messages.</p>
+      <p style="margin-bottom:0;"><a class="btn btn--primary" href="week-1.html">Open Week 1, Day 1 →</a> <a class="btn" href="index.html">Course overview</a></p>
+    </div>
+    <ul class="checklist">
+      <li><input type="checkbox" data-task-id="setup-11" id="setup-11"><label for="setup-11">The lab builds and all three smoke tests match.</label></li>
+      <li><input type="checkbox" data-task-id="setup-12" id="setup-12"><label for="setup-12">I can run a query with the DuckDB CLI or the VS Code extension.</label></li>
+      <li><input type="checkbox" data-task-id="setup-13" id="setup-13"><label for="setup-13">My work is in Git, with at least one commit.</label></li>
+      <li><input type="checkbox" data-task-id="setup-14" id="setup-14"><label for="setup-14">I know where to look when a command fails (section 11).</label></li>
+      <li><input type="checkbox" data-task-id="setup-15" id="setup-15"><label for="setup-15">I opened Week 1 and read Day 1.</label></li>
+    </ul>
+    <p class="progress-note">Setup progress is stored in your browser only. Nothing is uploaded.</p>
+
+  </main>
+</div>
+
+<footer class="footer">
+  <div class="footer-inner">
+    <div>
+      <strong style="color:var(--text);">MRI Ops SQL Bootcamp</strong><br>
+      Synthetic dataset · no protected health information.
+    </div>
+    <nav aria-label="Footer">
+      <a href="index.html">Overview</a>
+      <a href="postgres.html">PostgreSQL</a>
+      <a href="week-1.html">Week 1</a>
+      <a href="week-2.html">Week 2</a>
+      <a href="week-3.html">Week 3</a>
+      <a href="week-4.html">Week 4</a>
+      <a href="problems.html">Problems</a>
+      <a href="projects.html">Projects</a>
+      <a href="capstone.html">Capstone</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="assets/js/app.js"></script>
+</body>
+</html>

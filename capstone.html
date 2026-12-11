@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Capstone — MRI throughput and downtime command center | MRI Ops SQL Bootcamp</title>
+<meta name="description" content="Capstone for the MRI Ops SQL Bootcamp: a guided build of an MRI throughput and downtime command center, three solo briefs, a 100-point rubric and interview prep.">
+<link rel="stylesheet" href="assets/css/styles.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2334e0cf'/%3E%3Ctext x='16' y='22' font-family='monospace' font-size='14' font-weight='bold' text-anchor='middle' fill='%2304121a'%3ESQL%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <a class="brand" href="index.html">
+    <span class="brand-mark">MR</span>
+    <span>MRI Ops SQL Bootcamp<small>4 weeks · data engineering</small></span>
+  </a>
+  <button class="menu-toggle" type="button" aria-expanded="false">Menu</button>
+  <nav class="nav" aria-label="Main">
+    <a href="index.html">Overview</a>
+    <a href="setup.html">Lab setup</a>
+    <a href="postgres.html">Postgres</a>
+    <a href="week-1.html">Week 1</a>
+    <a href="week-2.html">Week 2</a>
+    <a href="week-3.html">Week 3</a>
+    <a href="week-4.html">Week 4</a>
+    <a href="problems.html">Problems</a>
+    <a href="projects.html">Projects</a>
+    <a href="capstone.html">Capstone</a>
+  </nav>
+  <span class="progress-pill" data-scope="page" title="Checklist progress on this page">
+    <span class="ring"></span>
+    <span class="js-progress-label">0%</span>
+  </span>
+</header>
+
+<div class="layout">
+  <aside class="sidebar" aria-label="Capstone navigation">
+    <div class="side-group">
+      <p class="side-title">Capstone</p>
+      <a class="side-link" href="#overview"><span class="n">0</span> Overview</a>
+      <a class="side-link" href="#guided"><span class="n">1</span> Guided build (10 steps)</a>
+      <a class="side-link" href="#brief"><span class="n">2</span> Solo brief</a>
+      <a class="side-link" href="#solo-a"><span class="n">A</span> Utilisation and downtime</a>
+      <a class="side-link" href="#solo-b"><span class="n">B</span> Protocol efficiency</a>
+      <a class="side-link" href="#solo-c"><span class="n">C</span> Patient access</a>
+      <a class="side-link" href="#rubric"><span class="n">M</span> Rubric (100 points)</a>
+      <a class="side-link" href="#submit"><span class="n">✓</span> Submit and present</a>
+    </div>
+    <div class="side-group">
+      <p class="side-title">Course</p>
+      <a class="side-link" href="setup.html"><span class="n">S</span> Lab setup</a>
+      <a class="side-link" href="project-1.html"><span class="n">P</span> Project 1: EDA</a>
+      <a class="side-link" href="project-2.html"><span class="n">P</span> Project 2: Warehouse</a>
+      <a class="side-link" href="project-3.html"><span class="n">P</span> Project 3: Pipeline</a>
+      <a class="side-link" href="projects.html"><span class="n">P</span> All projects</a>
+    </div>
+  </aside>
+
+  <main id="main" class="content">
+    <div class="page-head" id="overview">
+      <p class="eyebrow">Capstone · guided build + solo brief</p>
+      <h1>Capstone: MRI throughput and downtime command center</h1>
+      <p class="lede">
+        One command center that answers the questions an imaging director asks every Monday:
+        how much of the room time did we use, how much did we lose to downtime,
+        how fast are reports signed, and who did not turn up.
+      </p>
+      <div class="meta-chips">
+        <span class="chip"><strong>10</strong> guided steps</span>
+        <span class="chip"><strong>3</strong> solo briefs</span>
+        <span class="chip"><strong>100</strong> points</span>
+        <span class="chip">Guided: <strong>6–8 h</strong></span>
+        <span class="chip">Solo: <strong>12–20 h</strong></span>
+      </div>
+      <p class="small muted" style="margin-top:16px;">
+        Prerequisite: Project 3 finished. You need <code>wh.fact_exam</code>, <code>wh.dim_*</code>,
+        <code>staging.stg_events</code> and a working <code>run_all</code> script.
+      </p>
+      <button class="btn btn--ghost sidebar-toggle" type="button" aria-expanded="false" style="margin-top:10px;">Show capstone menu</button>
+    </div>
+
+    <div class="callout callout--mri">
+      <span class="callout-title">What this capstone proves</span>
+      <p>You can take four messy system exports, model them, load them twice without duplicates,
+      test them, and turn them into four numbers a manager can act on. That is the job.</p>
+    </div>
+
+    <h3>Deliverables</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Deliverable</th><th>What it is</th><th>Done when</th></tr></thead>
+        <tbody>
+          <tr><td>Warehouse</td><td>Staging, four dimensions, one fact table</td><td>Fact grain stated in one sentence; 11,000 rows; 0 duplicate accessions</td></tr>
+          <tr><td>Downtime model</td><td>Merged scanner blocks from 290 raw events</td><td>Overlapping events collapse into one block; total hours reconcile</td></tr>
+          <tr><td>Marts</td><td>Utilisation, turnaround, access</td><td>Each mart answers one question and is quoted in the README</td></tr>
+          <tr><td>Tests</td><td>At least eight SQL tests</td><td>Seven return zero rows; the eighth has a written threshold</td></tr>
+          <tr><td>Pipeline</td><td>One rebuild script plus a run log</td><td>Two runs in a row leave the same row counts</td></tr>
+          <tr><td>Story</td><td>README and a 5-minute presentation</td><td>A non-technical manager can repeat your three findings</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="diagram">raw.exams            raw.scanner_events       raw.reports
+     \\                    |                    /
+      v                    v                   v
+   staging.stg_exams   staging.stg_events   staging.stg_reports
+      \\                    |                   /
+       v                   v                  v
+      wh.dim_patient   wh.dim_scanner   wh.dim_protocol   wh.dim_date
+       \\                   |                  |              /
+        +---------- wh.fact_exam (grain: one exam) ---------+
+                              |
+          +-------------------+-------------------+
+          v                   v                   v
+ marts.scanner_        marts.report_        marts.patient_
+ utilization_monthly    tat_monthly          access
+          |                   |                   |
+          +-------------------+-------------------+
+                              v
+                    sql/40_tests.sql  ->  raw.pipeline_run_log  ->  README</div>
+
+    <!-- ============================================================ GUIDED -->
+    <section class="day" id="guided">
+      <div class="day-head">
+        <span class="day-badge">Guided</span>
+        <span class="badge">10 steps</span>
+        <span class="small muted">6–8 hours</span>
+      </div>
+      <h2>Build the command center</h2>
+      <p class="day-goal"><b>Goal:</b> follow ten steps in order and end with a published command center. Each step has a verification query and the result you should see.</p>
+
+      <h3 id="g1">Step 1 — Write the KPI definitions before any SQL</h3>
+      <p>An undefined KPI is an argument waiting to happen. Fill this table in your README first, then build SQL that matches it.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>KPI</th><th>Definition</th><th>Value in this dataset</th></tr></thead>
+          <tbody>
+            <tr><td>Room utilisation</td><td>Completed scan minutes ÷ bookable minutes</td><td>29.7% mean, 14.8%–53.5% across 144 room-months</td></tr>
+            <tr><td>Throughput</td><td>Completed exams ÷ room-months</td><td>MR-101 116.2 per month, MR-108 44.0 per month</td></tr>
+            <tr><td>Downtime</td><td>Sum of scanner event minutes ÷ 60</td><td>54,009 minutes = 900 hours over 18 months</td></tr>
+            <tr><td>Report turnaround p90</td><td>90th percentile of dictation to signed</td><td>238 minutes overall; STAT 96 minutes</td></tr>
+            <tr><td>Report completeness</td><td>Completed exams with a signed report ÷ completed exams</td><td>10,425 ÷ 10,578 = 98.6%</td></tr>
+            <tr><td>Access attrition</td><td>(No-shows + cancellations) ÷ scheduled exams</td><td>0.97% + 2.88% ≈ 3.9%</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="small muted">Every number in this table is reproducible with the queries in the steps below. If yours differ, stop and find out why before you continue.</p>
+
+      <h3 id="g2">Step 2 — Repository and run order</h3>
+      <div class="diagram">capstone/
+  sql/
+    00_setup/   01_create_schema.sql, 02_load_raw.sql
+    10_staging/ 10_build_staging.sql
+    20_warehouse/ 20_build_warehouse.sql, 21_downtime_blocks.sql
+    30_marts/   30_build_marts.sql
+    40_tests/   40_tests.sql
+    50_incremental/ 50_incremental_load.sql
+  scripts/ run_all.sh, run_all.ps1
+  README.md</div>
+      <div class="code">
+        <div class="code-head"><span class="lang">bash</span><span>branch and dry run</span></div>
+        <pre><code>git switch -c feature/capstone-command-center
+bash scripts/run_all.sh
+duckdb mri_ops.duckdb -c "SELECT count(*) FROM wh.fact_exam;"</code></pre>
+      </div>
+
+      <h3 id="g3">Step 3 — Staging and deduplication</h3>
+      <p>The business key is <code>accession</code>. One accession is one study, even when two feeds send it twice.</p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>verify the dedup</span></div>
+        <pre><code>SELECT
+    (SELECT count(*) FROM raw.exams)                    AS raw_rows,
+    (SELECT count(*) FROM staging.stg_exams_dedup)      AS dedup_rows,
+    (SELECT count(DISTINCT accession) FROM raw.exams)   AS distinct_accessions;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>raw_rows</th><th>dedup_rows</th><th>distinct_accessions</th></tr></thead>
+          <tbody><tr><td>11,160</td><td>11,000</td><td>11,000</td></tr></tbody>
+        </table>
+      </div>
+      <p>The 160 extra rows are duplicate sends. Removing them is the difference between a report and a guess.</p>
+
+      <h3 id="g4">Step 4 — Dimensions, fact table, grain statement</h3>
+      <p>Write the grain on the wall: <strong>one row in <code>wh.fact_exam</code> is one exam, identified by one accession.</strong> Every join, count and mart must respect it.</p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>verify the star schema</span></div>
+        <pre><code>SELECT
+    (SELECT count(*) FROM wh.dim_patient)           AS patients,
+    (SELECT count(*) FROM wh.dim_scanner)           AS scanners,
+    (SELECT count(*) FROM wh.dim_protocol)          AS protocols,
+    (SELECT count(*) FROM wh.dim_date)              AS dates,
+    (SELECT count(*) FROM wh.fact_exam)             AS fact_rows,
+    (SELECT count(DISTINCT patient_key) FROM wh.fact_exam) AS patients_in_fact;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>patients</th><th>scanners</th><th>protocols</th><th>dates</th><th>fact_rows</th><th>patients_in_fact</th></tr></thead>
+          <tbody><tr><td>2,600</td><td>8</td><td>29</td><td>1,096</td><td>11,000</td><td>1,855</td></tr></tbody>
+        </table>
+      </div>
+
+      <h3 id="g5">Step 5 — Merge downtime events into blocks</h3>
+      <p>The scanner log sends overlapping events: a coil fault at 09:00 for three hours, then a follow-up at 11:30.
+      Sum the rows and you double count. Merge them and you get the truth.</p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>gaps and islands: 21_downtime_blocks.sql</span></div>
+        <pre><code>CREATE OR REPLACE TABLE wh.fact_downtime_block AS
+WITH ordered AS (
+    SELECT scanner_id, event_type, cause, started_at, ended_at,
+           max(ended_at) OVER (
+               PARTITION BY scanner_id
+               ORDER BY started_at, ended_at
+               ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING
+           ) AS prev_max_end
+    FROM staging.stg_events
+),
+flagged AS (
+    SELECT *,
+           CASE WHEN prev_max_end IS NULL OR started_at &gt; prev_max_end THEN 1 ELSE 0 END AS new_block
+    FROM ordered
+),
+blocks AS (
+    SELECT *, sum(new_block) OVER (PARTITION BY scanner_id ORDER BY started_at) AS block_id
+    FROM flagged
+)
+SELECT
+    scanner_id,
+    row_number() OVER (ORDER BY scanner_id, block_id)          AS block_key,
+    min(started_at)                                            AS block_start,
+    max(ended_at)                                              AS block_end,
+    date_diff('minute', min(started_at), max(ended_at))        AS block_minutes,
+    count(*)                                                   AS event_count,
+    string_agg(DISTINCT cause, ', ')                           AS causes
+FROM blocks
+GROUP BY scanner_id, block_id;</code></pre>
+      </div>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>verify the merge</span></div>
+        <pre><code>SELECT
+    (SELECT count(*) FROM staging.stg_events)      AS raw_events,
+    (SELECT count(*) FROM wh.fact_downtime_block)  AS merged_blocks,
+    (SELECT sum(minutes_down) FROM staging.stg_events) AS raw_minutes,
+    (SELECT sum(block_minutes) FROM wh.fact_downtime_block) AS merged_minutes;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>raw_events</th><th>merged_blocks</th><th>raw_minutes</th><th>merged_minutes</th></tr></thead>
+          <tbody><tr><td>290</td><td>290</td><td>54,009</td><td>54,009</td></tr></tbody>
+        </table>
+      </div>
+      <p>
+        Today the merge changes nothing: no two events in this feed overlap, so 290 events become 290 blocks and the
+        minutes reconcile. That is a good test result, not a wasted step. Interfaces do send overlaps, and the query is
+        ready for them.
+      </p>
+      <p>Prove the logic works by injecting two overlapping events for one room:</p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>the merge under overlapping events</span></div>
+        <pre><code>WITH raw_events AS (
+    SELECT scanner_id, started_at, ended_at FROM staging.stg_events WHERE scanner_id = 101
+    UNION ALL SELECT 101, TIMESTAMP '2025-06-10 09:00:00', TIMESTAMP '2025-06-10 12:00:00'
+    UNION ALL SELECT 101, TIMESTAMP '2025-06-10 11:30:00', TIMESTAMP '2025-06-10 14:00:00'
+),
+ordered AS (
+    SELECT scanner_id, started_at, ended_at,
+           max(ended_at) OVER (PARTITION BY scanner_id ORDER BY started_at, ended_at
+               ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS prev_max_end
+    FROM raw_events
+),
+flagged AS (
+    SELECT *, CASE WHEN prev_max_end IS NULL OR started_at &gt; prev_max_end THEN 1 ELSE 0 END AS new_block
+    FROM ordered
+),
+blocks AS (
+    SELECT *, sum(new_block) OVER (PARTITION BY scanner_id ORDER BY started_at) AS block_id
+    FROM flagged
+)
+SELECT block_id, min(started_at) AS block_start, max(ended_at) AS block_end,
+       date_diff('minute', min(started_at), max(ended_at)) AS block_minutes, count(*) AS events
+FROM blocks
+GROUP BY 1
+ORDER BY block_start;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>raw events</th><th>merged blocks</th><th>the overlapping block</th></tr></thead>
+          <tbody><tr><td>44</td><td>43</td><td>09:00 → 14:00, 300 minutes, 2 events</td></tr></tbody>
+        </table>
+      </div>
+      <p>Two events become one 5-hour block, not 6.5 hours of double-counted downtime. Now add this file to <code>run_all</code> before the marts.</p>
+
+      <h3 id="g6">Step 6 — Utilisation mart with an explicit capacity model</h3>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>monthly utilisation, 600 minutes per weekday</span></div>
+        <pre><code>CREATE OR REPLACE TABLE marts.scanner_utilization_monthly AS
+WITH capacity AS (
+    SELECT d.year_month, sc.scanner_key, count(*) * 600 AS capacity_minutes
+    FROM wh.dim_date d
+    CROSS JOIN wh.dim_scanner sc
+    WHERE d.is_weekend = FALSE
+      AND d.full_date BETWEEN DATE '2025-01-01' AND DATE '2026-06-30'
+    GROUP BY 1, 2
+),
+scan_time AS (
+    SELECT strftime(f.scheduled_at, '%Y-%m') AS year_month, f.scanner_key,
+           count(*) AS exams, sum(f.is_completed) AS completed_exams,
+           sum(CASE WHEN f.is_completed = 1 THEN f.scan_minutes ELSE 0 END) AS scan_minutes
+    FROM wh.fact_exam f GROUP BY 1, 2
+),
+downtime AS (
+    SELECT strftime(b.block_start, '%Y-%m') AS year_month, sc.scanner_key,
+           sum(b.block_minutes) AS downtime_minutes
+    FROM wh.fact_downtime_block b
+    JOIN wh.dim_scanner sc USING (scanner_id)
+    GROUP BY 1, 2
+)
+SELECT c.year_month, sc.scanner_key, sc.scanner_label, sc.site_name,
+       coalesce(st.exams, 0) AS exams,
+       coalesce(st.completed_exams, 0) AS completed_exams,
+       coalesce(st.scan_minutes, 0) AS scan_minutes,
+       c.capacity_minutes,
+       coalesce(dt.downtime_minutes, 0) AS downtime_minutes,
+       round(100.0 * coalesce(st.scan_minutes, 0) / c.capacity_minutes, 1) AS utilization_pct,
+       round(100.0 * coalesce(st.scan_minutes, 0)
+             / nullif(c.capacity_minutes - coalesce(dt.downtime_minutes, 0), 0), 1) AS utilization_of_available_pct
+FROM capacity c
+JOIN wh.dim_scanner sc ON sc.scanner_key = c.scanner_key
+LEFT JOIN scan_time st ON st.year_month = c.year_month AND st.scanner_key = c.scanner_key
+LEFT JOIN downtime dt  ON dt.year_month = c.year_month AND dt.scanner_key = c.scanner_key;</code></pre>
+      </div>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>verification: the whole fleet at a glance</span></div>
+        <pre><code>SELECT
+    count(*)                                  AS room_months,
+    round(avg(utilization_pct), 1)            AS mean_pct,
+    round(min(utilization_pct), 1)            AS min_pct,
+    round(max(utilization_pct), 1)            AS max_pct
+FROM marts.scanner_utilization_monthly;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>room_months</th><th>mean_pct</th><th>min_pct</th><th>max_pct</th></tr></thead>
+          <tbody><tr><td>144</td><td>29.7</td><td>14.8</td><td>53.5</td></tr></tbody>
+        </table>
+      </div>
+      <p>The fleet is booked at under a third of its bookable time. March 2025 shows the ranking clearly: MR-101 at 46.1%, MR-105 at 39.1%, MR-108 at 15.9%.</p>
+
+      <h3 id="g7">Step 7 — Turnaround and access marts</h3>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>turnaround by priority</span></div>
+        <pre><code>CREATE OR REPLACE TABLE marts.report_tat_monthly AS
+SELECT
+    strftime(f.scheduled_at, '%Y-%m')                    AS year_month,
+    f.priority,
+    f.body_part,
+    count(*)                                             AS reports,
+    round(quantile_cont(f.tat_minutes, 0.5), 1)          AS median_tat_minutes,
+    round(quantile_cont(f.tat_minutes, 0.9), 1)          AS p90_tat_minutes,
+    round(100.0 * sum(CASE WHEN f.tat_minutes &lt;= 60 THEN 1 ELSE 0 END)
+          / nullif(count(*), 0), 1)                      AS pct_within_60_min
+FROM wh.fact_exam f
+WHERE f.tat_minutes IS NOT NULL
+GROUP BY 1, 2, 3;
+
+CREATE OR REPLACE TABLE marts.patient_access AS
+SELECT
+    p.preferred_language,
+    p.insurance,
+    f.priority,
+    count(*)                                       AS exams,
+    sum(f.is_no_show)                              AS no_shows,
+    sum(f.is_cancelled)                            AS cancellations,
+    round(100.0 * sum(f.is_no_show) / nullif(count(*), 0), 2) AS no_show_pct,
+    round(avg(f.wait_minutes), 1)                  AS avg_wait_minutes
+FROM wh.fact_exam f
+JOIN wh.dim_patient p ON p.patient_key = f.patient_key
+GROUP BY 1, 2, 3;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>priority</th><th>reports</th><th>median</th><th>p90</th><th>% within 60 min</th></tr></thead>
+          <tbody>
+            <tr><td>Routine</td><td>8,939</td><td>148</td><td>239</td><td>13.4</td></tr>
+            <tr><td>STAT</td><td>334</td><td>31</td><td>96</td><td>76.9</td></tr>
+            <tr><td>Urgent</td><td>1,152</td><td>144</td><td>237</td><td>15.5</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>STAT is a different process from Routine. Urgent is not. That gap is your headline finding.</p>
+      <p>Access has its own story: no-show rate by language is 1.17% for English and 0.62% for ASL, and addenda concentrate in Body studies (44 of 2,740).</p>
+
+      <h3 id="g8">Step 8 — Quality tests with pass criteria</h3>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>a test that can stop the pipeline</span></div>
+        <pre><code>-- Duplicates: hard fail. Nothing downstream is trustworthy without this.
+SELECT CASE
+    WHEN count(*) = 0 THEN 'pass: no duplicate accessions'
+    ELSE error('FAIL: duplicate accessions in wh.fact_exam')
+END
+FROM (SELECT accession FROM wh.fact_exam GROUP BY accession HAVING count(*) &gt; 1) d;
+
+-- Row count reconciliation: hard fail.
+SELECT CASE
+    WHEN (SELECT count(*) FROM staging.stg_exams_dedup) = (SELECT count(*) FROM wh.fact_exam)
+        THEN 'pass: row counts match'
+    ELSE error('FAIL: staging and warehouse disagree')
+END;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>Test</th><th>Result</th><th>Rule</th></tr></thead>
+          <tbody>
+            <tr><td>Duplicate accession</td><td>0</td><td>must be 0</td></tr>
+            <tr><td>Orphan fact rows</td><td>0</td><td>must be 0</td></tr>
+            <tr><td>Missing required keys</td><td>0</td><td>must be 0</td></tr>
+            <tr><td>Negative or absurd durations</td><td>0</td><td>must be 0</td></tr>
+            <tr><td>Unaccepted status values</td><td>0</td><td>must be 0</td></tr>
+            <tr><td>Staging vs warehouse rows</td><td>11,000 = 11,000</td><td>difference 0</td></tr>
+            <tr><td>Duplicate downtime events</td><td>0</td><td>must be 0</td></tr>
+            <tr><td>Completed exams without report</td><td>153</td><td>warn above 200</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 id="g9">Step 9 — Run log and a rebuild that runs twice</h3>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>log the rebuild</span></div>
+        <pre><code>INSERT INTO raw.pipeline_run_log
+SELECT (SELECT coalesce(max(run_id), 0) + 1 FROM raw.pipeline_run_log),
+       now(), 'capstone_rebuild', 'success',
+       (SELECT count(*) FROM wh.fact_exam),
+       'staging, warehouse, downtime blocks, marts, tests';
+
+SELECT run_id, run_at, step, status, rows_affected
+FROM raw.pipeline_run_log
+ORDER BY run_id DESC
+LIMIT 5;</code></pre>
+      </div>
+      <p>Then run the script twice. Identical row counts both times is the proof. If the second run adds rows, you have a duplicate generator, not a pipeline.</p>
+      <div class="callout callout--warn">
+        <span class="callout-title">Backfill on purpose</span>
+        <p>A backfill re-runs history. Because every step is <code>CREATE OR REPLACE</code> from <code>raw</code>, a backfill is just
+        <code>bash scripts/run_all.sh</code> after reloading raw. Test it: reload raw, re-run, compare. That is a five-minute
+        check that saves a weekend.</p>
+      </div>
+
+      <h3 id="g10">Step 10 — README and publish</h3>
+      <p>Your README needs six blocks, in this order: question, architecture, grain, how to run, findings, limits. Add the KPI table from Step 1 and the test table from Step 8. Then push and enable GitHub Pages if you publish the write-up as a page.</p>
+      <div class="code">
+        <div class="code-head"><span class="lang">bash</span><span>publish</span></div>
+        <pre><code>git add .
+git commit -m "Add capstone command center: warehouse, downtime blocks, 3 marts, tests"
+git push -u origin feature/capstone-command-center</code></pre>
+      </div>
+
+      <h3>Guided build checklist</h3>
+      <ul class="checklist">
+        <li><input type="checkbox" data-task-id="cap-g1" id="cap-g1"><label for="cap-g1">KPI table written before SQL, with every number reproducible.</label></li>
+        <li><input type="checkbox" data-task-id="cap-g2" id="cap-g2"><label for="cap-g2">Repo has numbered folders and one run script.</label></li>
+        <li><input type="checkbox" data-task-id="cap-g3" id="cap-g3"><label for="cap-g3">Dedup verified: 11,160 raw rows become 11,000.</label></li>
+        <li><input type="checkbox" data-task-id="cap-g4" id="cap-g4"><label for="cap-g4">Grain statement written in the README.</label></li>
+        <li><input type="checkbox" data-task-id="cap-g5" id="cap-g5"><label for="cap-g5">Downtime blocks built, and the overlap demo shows 44 events → 43 blocks.</label></li>
+        <li><input type="checkbox" data-task-id="cap-g6" id="cap-g6"><label for="cap-g6">Utilisation mart has 144 rows and means 29.7%.</label></li>
+        <li><input type="checkbox" data-task-id="cap-g7" id="cap-g7"><label for="cap-g7">Turnaround and access marts built and quoted.</label></li>
+        <li><input type="checkbox" data-task-id="cap-g8" id="cap-g8"><label for="cap-g8">Eight tests exist, at least two raise errors on failure.</label></li>
+        <li><input type="checkbox" data-task-id="cap-g9" id="cap-g9"><label for="cap-g9">Two consecutive rebuilds leave identical row counts.</label></li>
+        <li><input type="checkbox" data-task-id="cap-g10" id="cap-g10"><label for="cap-g10">README published with findings and limits.</label></li>
+      </ul>
+    </section>
+
+    <!-- ============================================================ BRIEF -->
+    <section class="day" id="brief">
+      <div class="day-head">
+        <span class="day-badge">Solo</span>
+        <span class="badge badge--violet">12–20 hours</span>
+      </div>
+      <h2>Your solo capstone brief</h2>
+      <p class="day-goal"><b>Goal:</b> answer one business question with your own pipeline, tests and write-up. Pick one of the three briefs below.</p>
+
+      <p>The briefs differ in question, not in rigour. Every solo capstone needs the same engineering spine.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Requirement</th><th>Minimum</th><th>Why it is graded</th></tr></thead>
+          <tbody>
+            <tr><td>Business question</td><td>One question, one named stakeholder, one decision it changes</td><td>Shows you can scope, not just query</td></tr>
+            <tr><td>Warehouse</td><td>At least three dimensions and one fact, with a grain statement</td><td>Modeling is the data engineering skill</td></tr>
+            <tr><td>Marts</td><td>At least two, each answering part of the question</td><td>Proves reusable output, not a one-off query</td></tr>
+            <tr><td>Tests</td><td>At least six, with pass criteria and one hard failure</td><td>Trust is the product</td></tr>
+            <tr><td>Pipeline</td><td>One rebuild script, a run log, an idempotency check</td><td>Reproducibility</td></tr>
+            <tr><td>README</td><td>Question, architecture, grain, run steps, findings, limits</td><td>Communication</td></tr>
+            <tr><td>Presentation</td><td>5 minutes, 6 beats, no reading slides</td><td>Interview readiness</td></tr>
+            <tr><td>Scale note</td><td>"What I would do with 10x data"</td><td>Senior signal</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout callout--tip">
+        <span class="callout-title">The 10x question has a short answer</span>
+        <p>At 10x volume: store raw as Parquet instead of CSV, partition facts by month, keep the warehouse columnar,
+        replace full refresh with an incremental upsert keyed on the business key, and push the heavy aggregation into the
+        warehouse rather than your laptop. Add a scheduler and alerting. Say those five things and you sound like an engineer.</p>
+      </div>
+
+      <h3>Solo checklist</h3>
+      <ul class="checklist">
+        <li><input type="checkbox" data-task-id="cap-b1" id="cap-b1"><label for="cap-b1">I picked one brief and wrote the question in one sentence.</label></li>
+        <li><input type="checkbox" data-task-id="cap-b2" id="cap-b2"><label for="cap-b2">I named the stakeholder and the decision the work changes.</label></li>
+        <li><input type="checkbox" data-task-id="cap-b3" id="cap-b3"><label for="cap-b3">I wrote the 10x scale note before I started building.</label></li>
+      </ul>
+    </section>
+
+    <!-- ============================================================ SOLO A -->
+    <section class="day" id="solo-a">
+      <div class="day-head">
+        <span class="day-badge">Brief A</span>
+        <span class="badge">Capacity</span>
+        <span class="small muted">recommended first</span>
+      </div>
+      <h2>Scanner utilisation and downtime</h2>
+      <p class="day-goal"><b>Question:</b> which MRI room should get the next referral, and which room is losing the most time to downtime?</p>
+
+      <h3>Business context</h3>
+      <p>The imaging director has a waiting list and no new scanner budget. She can move referrals between rooms and she can escalate one service contract. She needs to know where the spare capacity is and which room breaks most often, by hour of day. You are the analyst who has to defend the answer.</p>
+
+      <h3>Question set</h3>
+      <ol>
+        <li>What is utilisation per room per month, and what does the range look like?</li>
+        <li>How many minutes per month does each room lose to downtime, and does it cluster in the morning?</li>
+        <li>Which room has the highest throughput per bookable hour, after removing downtime?</li>
+        <li>If referrals moved from the least used room to the busiest, how many more studies could the fleet absorb at today's pace?</li>
+      </ol>
+
+      <h3>The star schema you would build</h3>
+      <div class="diagram">wh.dim_scanner (scanner_key, scanner_id, label, model, field_strength_t, site)
+wh.dim_date    (date_key, month, weekday flags)
+wh.fact_exam   (exam_id, scanner_key, date_key, scan_minutes, is_completed, is_no_show)
+wh.fact_downtime_block (block_key, scanner_key, date_key, block_minutes, event_count, causes)</div>
+      <p>Two facts sharing dimensions is the right shape here. Downtime is not a column on an exam. It happens when there is no exam.</p>
+
+      <h3>Marts</h3>
+      <ul>
+        <li><code>scanner_utilization_monthly</code>: exams, completed, scan minutes, capacity, downtime, utilisation, utilisation of available time.</li>
+        <li><code>downtime_by_hour</code>: room, hour of day, blocks, hours lost, most common cause.</li>
+      </ul>
+
+      <h3>Tests</h3>
+      <ul>
+        <li>Block minutes never exceed the wall-clock span of the block.</li>
+        <li>No block starts before its scanner's previous block ends, or the merge is wrong.</li>
+        <li>Utilisation never exceeds 100% without an explanation.</li>
+        <li>Every downtime block joins to a scanner.</li>
+      </ul>
+
+      <h3>Example findings to look for</h3>
+      <p>Mean fleet utilisation is 29.7%. MR-101 is busiest at 46.1% in March 2025; MR-108 is lowest at 15.9%. Downtime is very uneven: MR-101 lost 8,768 minutes (146.1 hours) over 18 months while MR-105 lost 5,213 minutes (86.9 hours). Maintenance is the largest single cause at 22,928 minutes, and 58 events are still marked open.</p>
+
+      <h3>Deliverables and acceptance criteria</h3>
+      <ul>
+        <li>Warehouse with both fact tables and a written grain for each.</li>
+        <li>Two marts, both used in the README.</li>
+        <li>Six tests, one of them a hard failure.</li>
+      </ul>
+      <p><strong>Acceptance:</strong> a manager can name the room to move referrals away from and the room to escalate, using two numbers from your mart. Your utilisation denominator is stated. The downtime totals reconcile to 54,009 minutes.</p>
+    </section>
+
+    <!-- ============================================================ SOLO B -->
+    <section class="day" id="solo-b">
+      <div class="day-head">
+        <span class="day-badge">Brief B</span>
+        <span class="badge">Protocols</span>
+      </div>
+      <h2>Protocol efficiency and room-level throughput</h2>
+      <p class="day-goal"><b>Question:</b> which protocols invalidate the 45-minute slot, and should the protocol change or should the slot?</p>
+
+      <h3>Business context</h3>
+      <p>The modality lead owns the protocol library and argues about it with the scheduler every week. Each protocol is a clinical decision, but each one also costs minutes. You cannot change the clinical requirement. You can show the true duration distribution and where the schedule assumption breaks.</p>
+
+      <h3>Question set</h3>
+      <ol>
+        <li>What is the actual duration distribution per protocol, and how far is the p90 from the planned sequence time?</li>
+        <li>Which protocols overrun consistently, and are those the contrast studies?</li>
+        <li>Does room assignment explain the difference, or is it really the protocol mix?</li>
+        <li>What slot length would contain 90% of studies for each protocol family?</li>
+      </ol>
+
+      <h3>The star schema you would build</h3>
+      <div class="diagram">wh.dim_protocol (protocol_key, protocol_id, name, body_part, sequence, requires_contrast)
+wh.dim_protocol_scd2 (protocol_version_key, protocol_id, acquisition_min, valid_from, valid_to, is_current)
+wh.dim_scanner
+wh.dim_date
+wh.fact_exam (exam_id, protocol_key, scanner_key, scan_minutes, series_count, instance_count)</div>
+      <p>The type 2 protocol dimension matters here: when the 2026 software release re-timed sequences, old exams must still join to the settings that were valid in 2025.</p>
+
+      <h3>Marts</h3>
+      <ul>
+        <li><code>protocol_performance</code>: exams, median, p90, average series, attrition.</li>
+        <li><code>slot_fit</code>: protocol family, p90 duration, recommended slot, share of exams that would overrun today.</li>
+      </ul>
+
+      <h3>Tests</h3>
+      <ul>
+        <li>Exactly one current version per protocol in the SCD2 dimension.</li>
+        <li>Every fact protocol key finds a dimension row.</li>
+        <li>Average series per exam is between 3 and 12 (outside means a fan-out bug).</li>
+        <li>No protocol has negative acquisition minutes.</li>
+      </ul>
+
+      <h3>Example findings to look for</h3>
+      <p>Spine studies average about 43 minutes with a p90 near 55. Body studies are a different animal: MRCP averages 62.1 minutes with a p90 of 76, abdomen 61.8 and 77, liver 63.1 and 79. A 60-minute slot fits most spine days and fails most body days. Attrition is highest for MRI Shoulder Arthrogram at 5.4%, the protocol that needs an injection.</p>
+
+      <h3>Deliverables and acceptance criteria</h3>
+      <ul>
+        <li>Protocol dimension with history, plus the fact table.</li>
+        <li>Two marts, one of them a slot-length recommendation.</li>
+        <li>Six tests, including the SCD2 version check.</li>
+      </ul>
+      <p><strong>Acceptance:</strong> your slot recommendation cites p90, not the mean. You separate protocol effect from room effect, or state honestly that the data cannot. Your SCD2 join returns the 2025 setting for a 2025 exam.</p>
+    </section>
+
+    <!-- ============================================================ SOLO C -->
+    <section class="day" id="solo-c">
+      <div class="day-head">
+        <span class="day-badge">Brief C</span>
+        <span class="badge">Access</span>
+      </div>
+      <h2>Patient access, no-shows and scheduling</h2>
+      <p class="day-goal"><b>Question:</b> which patients fail to attend, and what scheduling change would recover the most room time?</p>
+
+      <h3>Business context</h3>
+      <p>A no-show costs the room, the technologist and a waiting-list patient. The department logs a reason for almost nothing, so you work with proxies: scheduling lead time, language, insurance, age band, priority, and whether the patient has been before. Operations will accept a hypothesis; they will not accept a guess.</p>
+
+      <h3>Question set</h3>
+      <ol>
+        <li>What is the no-show and cancellation rate overall, and how does it differ by body part?</li>
+        <li>Does waiting time on the day predict attrition? Does language or insurance?</li>
+        <li>Do returning patients behave differently from first-time patients?</li>
+        <li>How many room hours per month are lost to no-shows and cancellations?</li>
+      </ol>
+
+      <h3>The star schema you would build</h3>
+      <div class="diagram">wh.dim_patient (patient_key, patient_id, age_band, sex, insurance, preferred_language)
+wh.dim_date
+wh.dim_scanner
+wh.fact_exam (exam_id, patient_key, date_key, status, is_no_show, is_cancelled,
+              wait_minutes, scheduled_at, scan_minutes)</div>
+      <p>Add a derived <code>patient_type</code> (new or returning) in staging, based on the patient's first exam date. Never compute it in the presentation layer; two marts would disagree.</p>
+
+      <h3>Marts</h3>
+      <ul>
+        <li><code>access_attrition</code>: exams, no-shows, cancellations, attrition rate by patient segment.</li>
+        <li><code>lost_room_hours</code>: month, room, hours lost to attrition, with the capacity assumption.</li>
+      </ul>
+
+      <h3>Tests</h3>
+      <ul>
+        <li>Attrition status flags sum to the exam count per row.</li>
+        <li>No-show exams have no scan minutes.</li>
+        <li>Every exam has a patient key.</li>
+        <li>Attrition rate stays between 0 and 100.</li>
+      </ul>
+
+      <h3>Example findings to look for</h3>
+      <p>Overall attrition is about 3.9%: 108 no-shows and 321 cancellations out of 11,160 scheduled exams. Wait time on the day does not predict attrition in this data, because every no-show has no start time: all 108 land in the "unknown" wait band. That is a finding about data quality, not about patients. No-show rate by language is 1.17% for English and 0.62% for ASL. Spine has the highest no-show rate at 1.46%.</p>
+
+      <h3>Deliverables and acceptance criteria</h3>
+      <ul>
+        <li>Patient dimension with age bands and language, plus derived patient type.</li>
+        <li>Two marts, one of them in room hours.</li>
+        <li>Six tests, including a status-flag consistency test.</li>
+      </ul>
+      <p><strong>Acceptance:</strong> you report rates with the correct denominator and state it. You distinguish a data gap from a patient behaviour. Your room-hours estimate uses the same capacity model as the utilisation mart.</p>
+    </section>
+
+    <!-- ============================================================ RUBRIC -->
+    <section class="day" id="rubric">
+      <div class="day-head">
+        <span class="day-badge">Rubric</span>
+        <span class="badge badge--violet">100 points</span>
+      </div>
+      <h2>How the capstone is graded</h2>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Area</th><th>Points</th><th>5 — strong</th><th>4 — solid</th><th>3 — passing</th></tr></thead>
+          <tbody>
+            <tr>
+              <td>Modeling</td><td>20</td>
+              <td>Clean star schema, grain stated, surrogate keys, SCD2 where history matters, downtime modelled as its own fact</td>
+              <td>Correct star schema, grain stated, one dimension weak</td>
+              <td>Star schema exists but grain is implied, not stated</td>
+            </tr>
+            <tr>
+              <td>SQL correctness</td><td>20</td>
+              <td>Numbers reconcile across marts, no fan-out, correct denominators, percentiles used where they matter</td>
+              <td>Numbers correct, one denominator choice that needed explaining</td>
+              <td>Queries run, but a count is inflated or a percentage denominator is wrong</td>
+            </tr>
+            <tr>
+              <td>Data quality</td><td>15</td>
+              <td>Eight or more tests, hard failures wired into the run script, a documented tolerance with a reason</td>
+              <td>Six tests, run manually, no hard failure</td>
+              <td>A few checks, mostly documentation</td>
+            </tr>
+            <tr>
+              <td>Pipeline engineering</td><td>15</td>
+              <td>One command rebuild, idempotent on re-run, incremental upsert, run log with success and failure rows, backfill tested</td>
+              <td>One command rebuild, idempotent, run log present</td>
+              <td>Manual steps, or re-running changes row counts</td>
+            </tr>
+            <tr>
+              <td>Documentation</td><td>15</td>
+              <td>README answers question, architecture, grain, run steps, findings and limits; data dictionary included</td>
+              <td>README covers most, limits thin</td>
+              <td>File list with no findings</td>
+            </tr>
+            <tr>
+              <td>Presentation</td><td>15</td>
+              <td>Five minutes, six beats, three findings with numbers, one recommendation, handles two questions well</td>
+              <td>Clear delivery, findings without a recommendation</td>
+              <td>Reads from the README</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout callout--danger">
+        <span class="callout-title">Automatic fail</span>
+        <ul>
+          <li>A duplicated fact row: the same accession counted twice anywhere.</li>
+          <li>No grain statement. If you cannot say what one row means, nothing else can be verified.</li>
+          <li>An invented number. A wrong number you found is better than a right number you guessed.</li>
+          <li>Real patient data, a DICOM file, or a RIS export committed to the repository.</li>
+        </ul>
+      </div>
+
+      <h3>Score your own work</h3>
+      <ul class="checklist">
+        <li><input type="checkbox" data-task-id="cap-r1" id="cap-r1"><label for="cap-r1">Modeling: I can defend every dimension and the grain of every fact.</label></li>
+        <li><input type="checkbox" data-task-id="cap-r2" id="cap-r2"><label for="cap-r2">Correctness: two independent queries agree with my headline numbers.</label></li>
+        <li><input type="checkbox" data-task-id="cap-r3" id="cap-r3"><label for="cap-r3">Quality: my tests run from the script, not from memory.</label></li>
+        <li><input type="checkbox" data-task-id="cap-r4" id="cap-r4"><label for="cap-r4">Pipeline: two runs, same counts.</label></li>
+        <li><input type="checkbox" data-task-id="cap-r5" id="cap-r5"><label for="cap-r5">Docs: a manager can repeat my three findings.</label></li>
+        <li><input type="checkbox" data-task-id="cap-r6" id="cap-r6"><label for="cap-r6">Presentation: I rehearsed five minutes and cut one finding.</label></li>
+      </ul>
+    </section>
+
+    <!-- ============================================================ SUBMIT -->
+    <section class="day" id="submit">
+      <div class="day-head">
+        <span class="day-badge">Submit</span>
+        <span class="badge">Portfolio</span>
+      </div>
+      <h2>Submit, present, and answer the interview</h2>
+
+      <h3>Submission checklist</h3>
+      <ul class="checklist">
+        <li><input type="checkbox" data-task-id="cap-s1" id="cap-s1"><label for="cap-s1">Repository runs from a clean clone with one command.</label></li>
+        <li><input type="checkbox" data-task-id="cap-s2" id="cap-s2"><label for="cap-s2">README has question, architecture, grain, run steps, findings, limits.</label></li>
+        <li><input type="checkbox" data-task-id="cap-s3" id="cap-s3"><label for="cap-s3">Warehouse, two or more marts, six or more tests, run log.</label></li>
+        <li><input type="checkbox" data-task-id="cap-s4" id="cap-s4"><label for="cap-s4">Idempotency proof recorded: row counts before and after a second run.</label></li>
+        <li><input type="checkbox" data-task-id="cap-s5" id="cap-s5"><label for="cap-s5">Data dictionary for your main mart.</label></li>
+        <li><input type="checkbox" data-task-id="cap-s6" id="cap-s6"><label for="cap-s6">10x scale note written.</label></li>
+        <li><input type="checkbox" data-task-id="cap-s7" id="cap-s7"><label for="cap-s7">No patient identifiers, no real DICOM, no secrets in the repo.</label></li>
+        <li><input type="checkbox" data-task-id="cap-s8" id="cap-s8"><label for="cap-s8">Five-minute presentation rehearsed twice.</label></li>
+      </ul>
+
+      <h3>README template</h3>
+      <div class="code">
+        <div class="code-head"><span class="lang">markdown</span><span>README.md</span></div>
+        <pre><code># MRI Command Center: utilisation, downtime, turnaround
+
+## Question
+Which room should take the next referral, and where are we losing report time?
+
+## Stakeholder and decision
+Imaging director. Decision: move 30 referrals per month between rooms
+and escalate one service contract.
+
+## Architecture
+raw (RIS, PACS, scanner log) -> staging -> wh (4 dims, 2 facts) -> 3 marts -> tests -> run log
+
+## Grain
+- wh.fact_exam: one row per exam (one accession).
+- wh.fact_downtime_block: one row per merged downtime block per scanner.
+
+## How to run
+    python tools/build_lab.py
+    bash scripts/run_all.sh
+
+## Findings
+1. Mean room utilisation is 29.7% (range 14.8%-53.5%). MR-108 is the least used room.
+2. Downtime totals 900 hours; MR-101 lost the most (146.1 hours). 58 events are still open.
+3. Median report turnaround is 143 minutes; STAT is 31 but Urgent is 144, like Routine.
+
+## Recommendation
+Move routine spine referrals to MR-108 and escalate the MR-101 service contract.
+Measure utilisation monthly for two quarters before any capacity decision.
+
+## Tests
+Eight tests; seven return zero bad rows. Completed exams without a report: 153 (warn above 200).
+
+## Limits
+- Capacity model assumes 600 bookable minutes per weekday per room.
+- No weekend scanning is modelled; urgent add-ons are not separated.
+- 40 exams have no scanner and appear as an unassigned room.
+
+## With 10x data
+Raw as Parquet, monthly partitioning, incremental upsert on accession,
+warehouse-side aggregation, scheduler plus alerting.</code></pre>
+      </div>
+
+      <h3>The five-minute presentation, six beats</h3>
+      <ol class="steps">
+        <li><b>Thirty seconds: the question</b><br>Who asked, what decision it changes, why it matters to a patient or a waiting list.</li>
+        <li><b>One minute: the data</b><br>Four systems, 11,000 exams, 8 rooms, 18 months. Show the grain and the two facts.</li>
+        <li><b>One minute: the method</b><br>Dedup on accession, upsert, downtime merged into blocks, percentiles not averages.</li>
+        <li><b>Ninety seconds: three findings</b><br>One number each. Utilisation 29.7%, downtime 900 hours, TAT p90 238 minutes.</li>
+        <li><b>Forty-five seconds: the recommendation</b><br>One action, one owner, one measure to watch.</li>
+        <li><b>Fifteen seconds: limits</b><br>Name the capacity assumption and one thing you would fix next.</li>
+      </ol>
+
+      <h3>Twelve interview questions you can now answer</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Question</th><th>Short answer</th></tr></thead>
+          <tbody>
+            <tr><td>What is the grain of your fact table?</td><td>One row per exam, one accession. Every measure is additive at that level.</td></tr>
+            <tr><td>Primary key versus business key?</td><td>Primary key is the warehouse identifier. Business key is what the source system uses to mean the same thing, here accession.</td></tr>
+            <tr><td>Why deduplicate before upserting?</td><td>An upsert protects the primary key, not the business key. 13 duplicate accessions slipped in when I keyed only on exam_id.</td></tr>
+            <tr><td>How did you prove idempotency?</td><td>Ran the load twice, compared row count and distinct accessions. Both stayed at 11,000.</td></tr>
+            <tr><td>Star versus snowflake?</td><td>Star keeps dimensions one join away; snowflake normalises them. For eight scanners, a star is faster to query and easier to explain.</td></tr>
+            <tr><td>Why SCD2 here?</td><td>Protocol timing changed with a software release. Old exams must join to the settings valid on their date.</td></tr>
+            <tr><td>Why percentiles instead of averages?</td><td>Turnaround is skewed. Median 143 and p90 238 describe the normal day and the bad day; the mean describes nobody.</td></tr>
+            <tr><td>How do you handle late-arriving data?</td><td>Watermark on ingest timestamp with a safety window, then upsert on the business key.</td></tr>
+            <tr><td>What does a data test look like?</td><td>A query that returns bad rows. Zero rows passes; a wrapped <code>error()</code> call stops the pipeline.</td></tr>
+            <tr><td>Full refresh or incremental?</td><td>Full refresh for small dimensions and marts, incremental upsert for the fact feed.</td></tr>
+            <tr><td>How would you scale this 10 times?</td><td>Parquet raw, monthly partitions, incremental loads, warehouse aggregation, a scheduler with alerting.</td></tr>
+            <tr><td>Tell me about a data issue you found.</td><td>153 completed exams have no signed report, and 40 exams have no scanner. Both are now tests, not surprises.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout callout--mri" style="margin-top:36px;">
+        <span class="callout-title">You are done</span>
+        <p>You have a warehouse, a pipeline, tests, marts, a README and a story. That is a data engineering portfolio piece,
+        built on a domain you already understand better than most analysts ever will.</p>
+        <p style="margin-bottom:0;"><a class="btn btn--primary" href="projects.html">All projects</a> <a class="btn" href="index.html">Course overview</a></p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<footer class="footer">
+  <div class="footer-inner">
+    <div>
+      <strong style="color:var(--text);">MRI Ops SQL Bootcamp</strong><br>
+      Synthetic dataset · no protected health information.
+    </div>
+    <nav aria-label="Footer">
+      <a href="index.html">Overview</a>
+      <a href="setup.html">Lab setup</a>
+      <a href="postgres.html">PostgreSQL</a>
+      <a href="week-3.html">Week 3</a>
+      <a href="week-4.html">Week 4</a>
+      <a href="problems.html">Problems</a>
+      <a href="projects.html">Projects</a>
+      <a href="project-3.html">Project 3</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="assets/js/app.js"></script>
+</body>
+</html>

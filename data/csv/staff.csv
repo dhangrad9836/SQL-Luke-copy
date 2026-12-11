@@ -1,0 +1,58 @@
+staff_id,staff_name,role,site_id,hire_date,employment_status
+901,Rae Okafor,Radiologist,2,2013-09-21,active
+902,Ines Nguyen,Radiologist,2,2016-05-29,active
+903,Micah Reyes,Radiologist,1,2024-01-19,active
+904,Nia Reyes,Radiologist,1,2015-05-05,active
+905,Jae Banerjee,Radiologist,1,2021-06-10,active
+906,Alex Lund,Radiologist,2,2016-02-11,active
+907,Owen Nguyen,Radiologist,1,2016-09-04,active
+908,Jae Banerjee,Radiologist,3,2020-08-20,active
+909,Cara Mbeki,Radiologist,3,2023-11-02,active
+910,Kai Rossi,Radiologist,3,2016-02-10,active
+911,Cara Okafor,Radiologist,3,2024-05-22,active
+912,Iris Fischer,Radiologist,3,2015-06-30,active
+913,Rae Dube,Radiologist,2,2023-01-01,active
+914,Jules Dube,Radiologist,1,2020-09-26,active
+915,Ana Ellis,MRI Technologist,2,2020-01-29,active
+916,Sana Patel,MRI Technologist,3,2019-12-06,inactive
+917,Noor Chen,MRI Technologist,1,2020-08-30,active
+918,Sana Morales,MRI Technologist,2,2024-01-27,active
+919,Sana Rossi,MRI Technologist,3,2019-08-31,active
+920,Bea Kumar,MRI Technologist,2,2022-04-02,active
+921,Ines Mbeki,MRI Technologist,2,2018-10-29,active
+922,Ines Wexler,MRI Technologist,1,2022-03-29,active
+923,Pax Kim,MRI Technologist,2,2014-11-26,active
+924,Cara Diaz,MRI Technologist,1,2017-03-02,active
+925,Sana Patel,MRI Technologist,3,2020-12-12,active
+926,Leah Sato,MRI Technologist,1,2021-02-01,active
+927,Sana Brennan,MRI Technologist,3,2021-03-23,active
+928,Iris Abara,MRI Technologist,2,2015-11-22,active
+929,Leah Silva,MRI Technologist,2,2024-01-31,active
+930,Milo Ellis,MRI Technologist,3,2014-08-25,active
+931,Eli Dube,MRI Technologist,1,2022-08-08,active
+932,Yuki Wexler,MRI Technologist,2,2018-01-12,active
+933,Bea Kumar,MRI Technologist,3,2023-01-01,active
+934,Ravi Silva,MRI Technologist,1,2015-05-26,active
+935,Cara Patel,MRI Technologist,1,2018-06-29,active
+936,Wren Wexler,MRI Technologist,3,2016-02-24,inactive
+937,Dana Mbeki,Scheduler,1,2023-09-02,active
+938,Sam Dube,Scheduler,1,2015-06-05,active
+939,Rae Park,Scheduler,3,2020-02-24,active
+940,Micah Reyes,Scheduler,1,2020-08-31,active
+941,Eli Mbeki,Scheduler,1,2014-11-22,active
+942,Ines Abara,Scheduler,2,2022-03-02,inactive
+943,Theo Okafor,Front Desk,1,2016-08-08,active
+944,Leah Lund,Front Desk,3,2020-08-04,inactive
+945,Jules Morales,Front Desk,3,2021-07-09,active
+946,Ines Fischer,Front Desk,3,2021-11-04,active
+947,Iris Okafor,Front Desk,3,2019-10-13,active
+948,Noor Banerjee,Front Desk,1,2020-07-14,active
+949,Avery Fischer,Front Desk,1,2020-06-14,inactive
+950,Owen Patel,Front Desk,1,2017-09-25,active
+951,Nico Diaz,Imaging Nurse,1,2020-09-19,active
+952,Ira Novak,Imaging Nurse,3,2024-03-17,active
+953,Jae Park,Imaging Nurse,3,2023-12-27,active
+954,Jae Mbeki,Imaging Nurse,1,2021-07-02,active
+955,Avery Fischer,Imaging Nurse,2,2013-07-30,active
+956,Ana Mbeki,Physicist,3,2015-03-06,active
+957,Kai Fischer,Physicist,3,2013-10-21,active

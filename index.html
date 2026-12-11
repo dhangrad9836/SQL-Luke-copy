@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MRI Ops SQL Bootcamp — SQL for Data Engineering, built for imaging teams</title>
+<meta name="description" content="A 4-week, hands-on SQL for data engineering bootcamp built on MRI operations data: staging, star schema, incremental loads, data quality tests, marts and a capstone pipeline.">
+<link rel="stylesheet" href="assets/css/styles.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2334e0cf'/%3E%3Ctext x='16' y='22' font-family='monospace' font-size='14' font-weight='bold' text-anchor='middle' fill='%2304121a'%3ESQL%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <a class="brand" href="index.html">
+    <span class="brand-mark">MR</span>
+    <span>MRI Ops SQL Bootcamp<small>4 weeks · data engineering</small></span>
+  </a>
+  <button class="menu-toggle" type="button" aria-expanded="false">Menu</button>
+  <nav class="nav" aria-label="Main">
+    <a href="index.html">Overview</a>
+    <a href="setup.html">Lab setup</a>
+    <a href="postgres.html">Postgres</a>
+    <a href="week-1.html">Week 1</a>
+    <a href="week-2.html">Week 2</a>
+    <a href="week-3.html">Week 3</a>
+    <a href="week-4.html">Week 4</a>
+    <a href="problems.html">Problems</a>
+    <a href="projects.html">Projects</a>
+    <a href="capstone.html">Capstone</a>
+  </nav>
+</header>
+
+<section class="hero">
+  <div class="hero-inner">
+    <p class="eyebrow">SQL for data engineering · MRI operations</p>
+    <h1>Turn what you know about scanners into production SQL.</h1>
+    <p class="lede">
+      A four-week bootcamp for MRI technologists and imaging operations staff. You already know
+      protocols, series, contrast and report delays. This course teaches you to model that world in SQL,
+      build a data warehouse, and run pipelines you can show an employer.
+    </p>
+    <div class="hero-actions">
+      <a class="btn btn--primary" href="setup.html">Set up your lab →</a>
+      <a class="btn" href="week-1.html">Start Week 1</a>
+      <a class="btn btn--ghost" href="#weeks">See the 4-week plan</a>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>4</b><span>weeks</span></div>
+      <div class="stat"><b>20</b><span>lab days</span></div>
+      <div class="stat"><b>160+</b><span>exercises &amp; problems</span></div>
+      <div class="stat"><b>3</b><span>guided projects</span></div>
+      <div class="stat"><b>1</b><span>capstone</span></div>
+    </div>
+  </div>
+</section>
+
+<main id="main" class="layout layout--single">
+
+  <div class="page-head" style="border-bottom:0; padding-bottom:0;">
+    <h2 style="margin-top:0;">What you will build</h2>
+    <p class="lede">
+      Every week adds a layer to the same project: a small imaging operations warehouse.
+      By the end you have a pipeline that loads raw RIS and PACS exports, cleans them,
+      models a star schema, tests the data, and publishes three reporting marts.
+    </p>
+  </div>
+
+  <div class="card-grid">
+    <div class="card">
+      <span class="tag">Week 1–2</span>
+      <h3>MRI operations warehouse</h3>
+      <p>Raw CSVs from the RIS, PACS and scanner logs land in <code>raw</code>, get cleaned in <code>staging</code>, and become a star schema in <code>wh</code>: patient, scanner, protocol and date dimensions around one exam fact table.</p>
+    </div>
+    <div class="card">
+      <span class="tag">Week 2</span>
+      <h3>Deduplicated, typed, tested</h3>
+      <p>Two feeds send the same accession. You deduplicate with <code>ROW_NUMBER()</code>, cast messy text, and write SQL tests for duplicates, orphan keys, impossible scan times and stale data.</p>
+    </div>
+    <div class="card">
+      <span class="tag">Week 3</span>
+      <h3>Three reporting marts</h3>
+      <p>Scanner utilisation by month, report turnaround percentiles, protocol performance, and patient access. Window functions, date maths and percentiles do the heavy lifting.</p>
+    </div>
+    <div class="card">
+      <span class="tag">Week 4</span>
+      <h3>Incremental pipeline + capstone</h3>
+      <p>Upsert a late feed without duplicates, log every run, handle backfills, explore performance with <code>EXPLAIN ANALYZE</code>, then ship your own capstone pipeline to GitHub.</p>
+    </div>
+  </div>
+
+  <h2 id="loop">How a lab day works</h2>
+  <div class="card-grid">
+    <div class="card">
+      <span class="tag">1 · Read</span>
+      <h4>Short concept, MRI example</h4>
+      <p>One idea, explained with a scanner room example. No walls of theory.</p>
+    </div>
+    <div class="card">
+      <span class="tag">2 · Code along</span>
+      <h4>Copy, run, compare</h4>
+      <p>A walkthrough query with the result it should return. You run it in your own lab.</p>
+    </div>
+    <div class="card">
+      <span class="tag">3 · Practise</span>
+      <h4>Exercises and problems</h4>
+      <p>Guided exercises, then tasks you code yourself, with hints and hidden solutions. Check your answer, not your memory. The <a href="problems.html">graded sets</a> add 40 easy, medium and hard queries.</p>
+    </div>
+    <div class="card">
+      <span class="tag">4 · Commit</span>
+      <h4>Save the evidence</h4>
+      <p>Commit your <code>.sql</code> files. A green GitHub graph is a portfolio you can point at.</p>
+    </div>
+  </div>
+
+  <h2 id="problems">Graded SQL task sets</h2>
+  <p>
+    Each day ends with three problems. The <a href="problems.html">task sets</a> go further: forty more queries
+    to write yourself, ten per week, sorted by difficulty. Each task gives you the row count and columns to aim for,
+    a hint, and the solution to compare with when you are done.
+  </p>
+  <div class="card-grid">
+    <div class="card">
+      <span class="tag">Easy</span>
+      <h4>16 warm-ups</h4>
+      <p>One table, one clause. Count the cancellations, list the scanners, read the status mix.</p>
+    </div>
+    <div class="card">
+      <span class="tag">Medium</span>
+      <h4>16 working queries</h4>
+      <p>A join, a filter and a calculation. Capacity, turnaround, cohort volume, month over month.</p>
+    </div>
+    <div class="card">
+      <span class="tag">Hard</span>
+      <h4>8 planning problems</h4>
+      <p>Pareto cuts, orphan audits, worst month against best month, a backfill that cannot duplicate.</p>
+    </div>
+  </div>
+  <p><a class="btn btn--primary" href="problems.html">Open the task sets →</a></p>
+
+  <h2 id="engine">Choose your engine</h2>
+  <p>Two paths, one course. The lessons, the data and the answers are the same. Pick one before Week 1 and stay on it.</p>
+  <div class="card-grid">
+    <div class="card">
+      <span class="tag">Recommended start</span>
+      <h3>DuckDB: one file, no server</h3>
+      <p>A free SQL engine that runs on your laptop. Install in about a minute, build the lab in three commands, and every page works exactly as written.</p>
+      <p style="margin-bottom:0;"><a class="btn btn--primary" href="setup.html">Set up the DuckDB lab →</a></p>
+    </div>
+    <div class="card">
+      <span class="tag">Alternative</span>
+      <h3>PostgreSQL: a real server</h3>
+      <p>Same four weeks on PostgreSQL 16, the engine that looks most like a hospital system. Includes the tested build scripts, a DuckDB to PostgreSQL syntax map and tests that stop the run.</p>
+      <p style="margin-bottom:0;"><a class="btn" href="postgres.html">Open the PostgreSQL track →</a></p>
+    </div>
+  </div>
+
+  <h2 id="weeks">The four weeks</h2>
+  <p>Five lab days per week. Each day is about 60–90 minutes: one concept, one walkthrough, three exercises, three problems, one checkpoint.</p>
+
+  <div class="weekmap">
+    <details class="weekcard" open>
+      <summary class="weekcard-head">
+        <span class="wk">Week 1</span>
+        <span>
+          <h3>Foundations: raw exports to answers</h3>
+          <p class="sub">SELECT, filters, aggregates, joins, CTEs. Learn the data by asking real questions.</p>
+        </span>
+        <span class="chev">▾</span>
+      </summary>
+      <div class="weekcard-body">
+        <div class="dayrow"><span class="d">Day 1</span><span class="t">Your first queries: exams, scanners, protocols</span><span class="m">SELECT · WHERE · ORDER BY</span></div>
+        <div class="dayrow"><span class="d">Day 2</span><span class="t">Filtering, patterns, CASE, dates</span><span class="m">LIKE · IN · BETWEEN · CASE</span></div>
+        <div class="dayrow"><span class="d">Day 3</span><span class="t">Aggregates: volume, scan minutes, medians</span><span class="m">GROUP BY · HAVING</span></div>
+        <div class="dayrow"><span class="d">Day 4</span><span class="t">Joins and cardinality traps</span><span class="m">INNER · LEFT · anti-join</span></div>
+        <div class="dayrow"><span class="d">Day 5</span><span class="t">Subqueries, CTEs, execution order + mini project</span><span class="m">WITH · EXPLAIN</span></div>
+        <p style="margin:16px 0 0;"><a class="btn" href="week-1.html">Open Week 1 →</a></p>
+      </div>
+    </details>
+
+    <details class="weekcard">
+      <summary class="weekcard-head">
+        <span class="wk">Week 2</span>
+        <span>
+          <h3>Modeling and production SQL</h3>
+          <p class="sub">DDL, DML, staging, deduplication, star schema, SCD2, incremental loads, data tests.</p>
+        </span>
+        <span class="chev">▾</span>
+      </summary>
+      <div class="weekcard-body">
+        <div class="dayrow"><span class="d">Day 1</span><span class="t">Data types, casting, schemas, ERD</span><span class="m">DDL · CAST</span></div>
+        <div class="dayrow"><span class="d">Day 2</span><span class="t">DML, CTAS, views, deduplication</span><span class="m">INSERT · ROW_NUMBER</span></div>
+        <div class="dayrow"><span class="d">Day 3</span><span class="t">Star schema: grain, dimensions, surrogate keys</span><span class="m">fact · dim</span></div>
+        <div class="dayrow"><span class="d">Day 4</span><span class="t">Incremental loads, upserts, SCD2</span><span class="m">ON CONFLICT · valid_from</span></div>
+        <div class="dayrow"><span class="d">Day 5</span><span class="t">Data quality tests + mini project</span><span class="m">10 tests</span></div>
+        <p style="margin:16px 0 0;"><a class="btn" href="week-2.html">Open Week 2 →</a></p>
+      </div>
+    </details>
+
+    <details class="weekcard">
+      <summary class="weekcard-head">
+        <span class="wk">Week 3</span>
+        <span>
+          <h3>Advanced SQL for imaging analytics</h3>
+          <p class="sub">Window functions, gaps and islands, percentiles, cohorts, text parsing, JSON metadata.</p>
+        </span>
+        <span class="chev">▾</span>
+      </summary>
+      <div class="weekcard-body">
+        <div class="dayrow"><span class="d">Day 1</span><span class="t">Windows: ranking and top-N per group</span><span class="m">ROW_NUMBER · RANK</span></div>
+        <div class="dayrow"><span class="d">Day 2</span><span class="t">Moving averages and downtime gaps</span><span class="m">LAG · running total</span></div>
+        <div class="dayrow"><span class="d">Day 3</span><span class="t">Dates, percentiles, cohort retention</span><span class="m">DATE_TRUNC · quantile</span></div>
+        <div class="dayrow"><span class="d">Day 4</span><span class="t">Text, NULLs, set operations, reconciliation</span><span class="m">UNION · EXCEPT</span></div>
+        <div class="dayrow"><span class="d">Day 5</span><span class="t">JSON and arrays + mini project</span><span class="m">UNNEST · PIVOT</span></div>
+        <p style="margin:16px 0 0;"><a class="btn" href="week-3.html">Open Week 3 →</a></p>
+      </div>
+    </details>
+
+    <details class="weekcard">
+      <summary class="weekcard-head">
+        <span class="wk">Week 4</span>
+        <span>
+          <h3>Pipelines, performance, capstone</h3>
+          <p class="sub">Build scripts, orchestration, run logs, backfills, indexes, then the capstone.</p>
+        </span>
+        <span class="chev">▾</span>
+      </summary>
+      <div class="weekcard-body">
+        <div class="dayrow"><span class="d">Day 1</span><span class="t">Pipeline layers, repo layout, git workflow</span><span class="m">branch · PR</span></div>
+        <div class="dayrow"><span class="d">Day 2</span><span class="t">Performance: EXPLAIN, Parquet, partitioning</span><span class="m">ANALYZE</span></div>
+        <div class="dayrow"><span class="d">Day 3</span><span class="t">Orchestration, run logs, schedules, backfills</span><span class="m">run_log · cron</span></div>
+        <div class="dayrow"><span class="d">Day 4</span><span class="t">Guided capstone build</span><span class="m">end to end</span></div>
+        <div class="dayrow"><span class="d">Day 5</span><span class="t">Solo capstone, rubric, publish, interviews</span><span class="m">portfolio</span></div>
+        <p style="margin:16px 0 0;"><a class="btn" href="week-4.html">Open Week 4 →</a></p>
+      </div>
+    </details>
+  </div>
+
+  <h2 id="lab">Your lab, exactly specified</h2>
+  <p>
+    The main path is <strong>DuckDB</strong>: a free, file-based SQL engine that runs on your laptop in seconds.
+    No server, no cloud account, no cost. Prefer a real server? Take the
+    <a href="postgres.html">PostgreSQL track</a>: same four weeks, same data, translated scripts.
+    The setup pages give every command for Windows, macOS and Linux, and a VS Code walkthrough
+    with the extensions, settings and shortcuts you need.
+  </p>
+  <div class="pill-row">
+    <span class="pill">DuckDB</span>
+    <span class="pill">VS Code</span>
+    <span class="pill">Git + GitHub</span>
+    <span class="pill">Terminal</span>
+    <span class="pill">Alternative: PostgreSQL 16</span>
+    <span class="pill">Optional: MotherDuck (cloud)</span>
+  </div>
+  <p><a class="btn btn--primary" href="setup.html">Open the lab setup guide →</a></p>
+
+  <h2 id="who">Who this is for</h2>
+  <div class="card-grid">
+    <div class="card">
+      <h4>MRI technologists</h4>
+      <p>You understand acquisition time, coil choice, contrast protocols and why a 1.5T room backs up. That domain knowledge is the hard part. SQL is the easy part, once it is taught with your examples.</p>
+    </div>
+    <div class="card">
+      <h4>Imaging operations staff</h4>
+      <p>Schedulers, modality leads, PACS admins and analysts who already report on scanner time and want to own the data model instead of the spreadsheet.</p>
+    </div>
+    <div class="card">
+      <h4>Career switchers into health data</h4>
+      <p>You know basic SQL and want the engineering half: modeling, loads, tests, orchestration and performance. This is the portfolio gap most courses leave open.</p>
+    </div>
+  </div>
+
+  <h2 id="skills">By the end you can</h2>
+  <ul class="checklist">
+    <li><input type="checkbox" data-task-id="idx-1" id="idx-1"><label for="idx-1">Explain the difference between OLTP source systems and an OLAP warehouse, using RIS vs reporting as the example.</label></li>
+    <li><input type="checkbox" data-task-id="idx-2" id="idx-2"><label for="idx-2">Design a star schema at a stated grain, with conformed dimensions and surrogate keys.</label></li>
+    <li><input type="checkbox" data-task-id="idx-3" id="idx-3"><label for="idx-3">Write idempotent loads: re-run the pipeline twice and get the same row count.</label></li>
+    <li><input type="checkbox" data-task-id="idx-4" id="idx-4"><label for="idx-4">Handle late-arriving exams and slowly changing protocol settings.</label></li>
+    <li><input type="checkbox" data-task-id="idx-5" id="idx-5"><label for="idx-5">Write SQL data tests that fail loudly when the data lies.</label></li>
+    <li><input type="checkbox" data-task-id="idx-6" id="idx-6"><label for="idx-6">Answer an operations question with window functions and percentiles, not averages.</label></li>
+    <li><input type="checkbox" data-task-id="idx-7" id="idx-7"><label for="idx-7">Read an <code>EXPLAIN ANALYZE</code> plan and explain where the time goes.</label></li>
+    <li><input type="checkbox" data-task-id="idx-8" id="idx-8"><label for="idx-8">Publish a documented pipeline repo and present it in an interview.</label></li>
+  </ul>
+  <p class="progress-note">Signed-in progress is stored in your browser only. Nothing is sent anywhere.</p>
+
+  <h2 id="faq">Questions</h2>
+
+  <details class="weekcard" style="margin-bottom:10px;">
+    <summary class="weekcard-head"><span class="wk">Q</span><span><h3 style="font-size:16px;">Do I need Python or a cloud account?</h3></span><span class="chev">▾</span></summary>
+    <div class="weekcard-body"><p>No. The whole course runs in DuckDB with SQL files and the terminal. Python is optional and only used for one helper script that builds the lab database. A cloud warehouse is optional, at the end of Week 4.</p></div>
+  </details>
+
+  <details class="weekcard" style="margin-bottom:10px;">
+    <summary class="weekcard-head"><span class="wk">Q</span><span><h3 style="font-size:16px;">How much SQL do I need before I start?</h3></span><span class="chev">▾</span></summary>
+    <div class="weekcard-body"><p>None, but Week 1 moves fast. If you have never written a <code>SELECT</code>, do Day 1 twice. Every query in the course runs, and every problem has a worked solution, so you can always compare.</p></div>
+  </details>
+
+  <details class="weekcard" style="margin-bottom:10px;">
+    <summary class="weekcard-head"><span class="wk">Q</span><span><h3 style="font-size:16px;">Is the data real patient data?</h3></span><span class="chev">▾</span></summary>
+    <div class="weekcard-body"><p>No. It is synthetic data generated to behave like a real RIS and PACS export: 2,600 fake patients, 11,160 exams over 18 months, 8 scanners, 69,000 series, scanner downtime events, contrast injections and report turnaround times. No real person or site is represented. Never load real patient data into a learning repo.</p></div>
+  </details>
+
+  <details class="weekcard" style="margin-bottom:10px;">
+    <summary class="weekcard-head"><span class="wk">Q</span><span><h3 style="font-size:16px;">Will this work on Windows?</h3></span><span class="chev">▾</span></summary>
+    <div class="weekcard-body"><p>Yes. The setup page has separate steps for Windows PowerShell, macOS and Linux, and uses paths and commands that work on each. DuckDB installs in about a minute on all three.</p></div>
+  </details>
+
+  <details class="weekcard">
+    <summary class="weekcard-head"><span class="wk">Q</span><span><h3 style="font-size:16px;">How is this different from a general SQL course?</h3></span><span class="chev">▾</span></summary>
+    <div class="weekcard-body"><p>A general course stops at queries. This one goes to the part employers pay for: how the data gets modelled, loaded, tested, scheduled and trusted. The MRI setting is not decoration. Every exercise is a real imaging operations question, so you learn the domain and the engineering together.</p></div>
+  </details>
+
+  <div class="callout callout--mri" style="margin-top:40px;">
+    <span class="callout-title">Start here</span>
+    <p>Do the lab setup first. It takes about 20 minutes, and every later page assumes it is done.
+    Then open Week 1, Day 1 and write your first query.</p>
+    <p style="margin-bottom:0;"><a class="btn btn--primary" href="setup.html">Lab setup</a> <a class="btn" href="week-1.html">Week 1, Day 1</a></p>
+  </div>
+
+</main>
+
+<footer class="footer">
+  <div class="footer-inner">
+    <div>
+      <strong style="color:var(--text);">MRI Ops SQL Bootcamp</strong><br>
+      SQL for data engineering, taught with imaging operations data.<br>
+      Synthetic dataset · no protected health information.
+    </div>
+    <nav aria-label="Footer">
+      <a href="setup.html">Lab setup</a>
+      <a href="postgres.html">PostgreSQL</a>
+      <a href="week-1.html">Week 1</a>
+      <a href="week-2.html">Week 2</a>
+      <a href="week-3.html">Week 3</a>
+      <a href="week-4.html">Week 4</a>
+      <a href="problems.html">Problems</a>
+      <a href="projects.html">Projects</a>
+      <a href="capstone.html">Capstone</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="assets/js/app.js"></script>
+</body>
+</html>

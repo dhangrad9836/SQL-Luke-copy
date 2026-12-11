@@ -1,0 +1,1338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Week 4 — Pipelines, performance, capstone | MRI Ops SQL Bootcamp</title>
+<meta name="description" content="Week 4 of the MRI Ops SQL Bootcamp: pipeline architecture, Git workflow, EXPLAIN ANALYZE, Parquet, orchestration, run logs, backfills and the capstone build.">
+<link rel="stylesheet" href="assets/css/styles.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2334e0cf'/%3E%3Ctext x='16' y='22' font-family='monospace' font-size='14' font-weight='bold' text-anchor='middle' fill='%2304121a'%3ESQL%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <a class="brand" href="index.html">
+    <span class="brand-mark">MR</span>
+    <span>MRI Ops SQL Bootcamp<small>4 weeks · data engineering</small></span>
+  </a>
+  <button class="menu-toggle" type="button" aria-expanded="false">Menu</button>
+  <nav class="nav" aria-label="Main">
+    <a href="index.html">Overview</a>
+    <a href="setup.html">Lab setup</a>
+    <a href="postgres.html">Postgres</a>
+    <a href="week-1.html">Week 1</a>
+    <a href="week-2.html">Week 2</a>
+    <a href="week-3.html">Week 3</a>
+    <a href="week-4.html">Week 4</a>
+    <a href="problems.html">Problems</a>
+    <a href="projects.html">Projects</a>
+    <a href="capstone.html">Capstone</a>
+  </nav>
+  <span class="progress-pill" data-scope="page" title="Checklist progress on this page">
+    <span class="ring"></span>
+    <span class="js-progress-label">0%</span>
+  </span>
+</header>
+
+<div class="layout">
+  <aside class="sidebar" aria-label="Week 4 navigation">
+    <div class="side-group">
+      <p class="side-title">Week 4 · Production</p>
+      <a class="side-link" href="#overview"><span class="n">0</span> Week overview</a>
+      <a class="side-link" href="#day-1"><span class="n">1</span> Pipeline architecture</a>
+      <a class="side-link" href="#day-2"><span class="n">2</span> Performance and plans</a>
+      <a class="side-link" href="#day-3"><span class="n">3</span> Runs, logs, backfills</a>
+      <a class="side-link" href="#day-4"><span class="n">4</span> Guided capstone build</a>
+      <a class="side-link" href="#day-5"><span class="n">5</span> Solo capstone and interviews</a>
+    </div>
+    <div class="side-group">
+      <p class="side-title">Course</p>
+      <a class="side-link" href="setup.html"><span class="n">S</span> Lab setup</a>
+      <a class="side-link" href="week-1.html"><span class="n">1</span> Week 1: Foundations</a>
+      <a class="side-link" href="week-2.html"><span class="n">2</span> Week 2: Modeling</a>
+      <a class="side-link" href="week-3.html"><span class="n">3</span> Week 3: Advanced SQL</a>
+      <a class="side-link" href="projects.html"><span class="n">P</span> Projects</a>
+      <a class="side-link" href="capstone.html"><span class="n">C</span> Capstone</a>
+    </div>
+  </aside>
+
+  <main id="main" class="content">
+    <div class="page-head" id="overview">
+      <p class="eyebrow">Week 4 of 4 · production</p>
+      <h1>Pipelines, performance, capstone</h1>
+      <p class="lede">
+        This is the week where your SQL becomes a system. You will put the layers in a fixed order,
+        make every step safe to re-run, read a query plan, log every run, backfill a month, and ship
+        one capstone pipeline you can defend in an interview.
+      </p>
+      <div class="meta-chips">
+        <span class="chip"><strong>5</strong> lab days</span>
+        <span class="chip"><strong>12</strong> exercises</span>
+        <span class="chip"><strong>12</strong> problems</span>
+        <span class="chip"><strong>1</strong> capstone</span>
+        <span class="chip">Engine: <strong>DuckDB</strong></span>
+      </div>
+      <p class="small muted" style="margin-top:16px;">
+        You need the lab built and Week 2 finished. The capstone reads the <code>wh</code> and <code>marts</code>
+        schemas you created there.
+      </p>
+      <button class="btn btn--ghost sidebar-toggle" type="button" aria-expanded="false" style="margin-top:10px;">Show week menu</button>
+    </div>
+
+    <div class="callout callout--tip">
+      <span class="callout-title">The shift this week</span>
+      <p>Weeks 1 to 3 were about writing correct SQL. This week is about running it again next Tuesday,
+      on new data, while you are on holiday, without breaking the report that the imaging director opens at 07:30.</p>
+    </div>
+
+    <!-- ============================================================ DAY 1 -->
+    <section class="day" id="day-1">
+      <div class="day-head">
+        <span class="day-badge">Day 1</span>
+        <span class="badge">Architecture</span>
+        <span class="small muted">75–90 min</span>
+      </div>
+      <h2>Pipeline architecture and a repo that survives you</h2>
+      <p class="day-goal"><b>Goal:</b> put the four layers in a fixed order, write one build script that runs them, and use Git branches so a bad change never reaches <code>main</code>.</p>
+
+      <h3>Why this matters in an MRI suite</h3>
+      <p>
+        A scanner runs a daily quality assurance scan before the first patient. The physicist checks the same
+        phantoms, in the same order, with the same thresholds, every morning. A data pipeline is the same idea:
+        same steps, same order, same checks. If a step is skipped, the output is invalid even if nothing crashed.
+      </p>
+
+      <h3>The four layers, in one direction</h3>
+      <div class="diagram">source files            data/csv/*.csv
+      |
+      v
+raw        landed exactly as sent, never edited        raw.exams          11,160 rows
+      |
+      v
+staging    cleaned, typed, deduplicated, one row        staging.stg_exams  11,160 rows
+           per source row                                staging.stg_exams_dedup  11,000 rows
+      |
+      v
+wh         star schema: dimensions + fact              wh.fact_exam       11,000 rows
+                                                         wh.dim_patient        2,600 rows
+      |
+      v
+marts      wide tables shaped like one question         marts.exam_wide    11,000 rows</div>
+      <p>
+        Two rules make this architecture work. First, <strong>data only flows down</strong>. A mart never writes to
+        the warehouse. Second, <strong>any layer can be rebuilt from the layer above it</strong>. If a mart is wrong,
+        you rebuild the mart. If staging is wrong, you rebuild staging and everything below it.
+      </p>
+      <div class="callout callout--mri">
+        <span class="callout-title">MRI connection: raw is the acquired data</span>
+        <p>Treat <code>raw</code> like the DICOM data on the scanner. You do not edit an acquired image to fix a
+        patient name. You correct the registration and re-derive what you need. Same here: fix the transformation,
+        never the raw table.</p>
+      </div>
+
+      <h3>A folder layout with no surprises</h3>
+      <div class="code">
+        <div class="code-head"><span class="lang">text</span><span>repo root</span></div>
+        <pre><code>mri-ops-pipeline/
+├── README.md
+├── .gitignore
+├── data/csv/                 source files (committed, they are small and fake)
+├── sql/
+│   ├── 01_create_schema.sql
+│   ├── 02_load_raw.sql
+│   ├── 10_build_staging.sql
+│   ├── 20_build_warehouse.sql
+│   ├── 30_build_marts.sql
+│   ├── 40_tests.sql
+│   └── 50_incremental_load.sql
+├── tools/
+│   ├── generate_dataset.py
+│   └── build_lab.py
+├── docs/
+│   └── data-profile.md
+└── build.sh</code></pre>
+      </div>
+      <p class="small muted">
+        Numbers in the file names are the run order. That is not decoration: it is the only documentation that survives
+        a handover. <code>10_</code> always runs after <code>02_</code>.
+      </p>
+
+      <h3>One script to rule the build</h3>
+      <p>A build script is a list of steps that stop on the first error. <code>set -euo pipefail</code> does the stopping in bash.</p>
+      <div class="code">
+        <div class="code-head"><span class="lang">bash</span><span>build.sh</span></div>
+        <pre><code>#!/usr/bin/env bash
+set -euo pipefail
+
+DB="mri_ops.duckdb"
+
+echo "1/6 schema"
+duckdb "$DB" -c ".read sql/01_create_schema.sql"
+
+echo "2/6 load raw"
+duckdb "$DB" -c ".read sql/02_load_raw.sql"
+
+echo "3/6 staging"
+duckdb "$DB" -c ".read sql/10_build_staging.sql"
+
+echo "4/6 warehouse"
+duckdb "$DB" -c ".read sql/20_build_warehouse.sql"
+
+echo "5/6 marts"
+duckdb "$DB" -c ".read sql/30_build_marts.sql"
+
+echo "6/6 tests"
+duckdb "$DB" -c ".read sql/40_tests.sql"
+
+echo "build finished"</code></pre>
+      </div>
+      <p>
+        Run it with <code>bash build.sh</code>. Every step must be safe to run twice. If you run this script
+        five times in a row and the row counts never change, the pipeline is <strong>idempotent</strong>.
+        That single property is what separates a script from a pipeline.
+      </p>
+      <div class="callout callout--warn">
+        <span class="callout-title">The step that cannot be re-run</span>
+        <p>An <code>INSERT</code> without a key or a dedup step doubles your data on the second run, and you find out
+        when the monthly report shows twice the exams. Week 2 gave you two defences: <code>CREATE OR REPLACE</code>
+        for full refreshes, and <code>ON CONFLICT</code> for incremental loads. Use one of them, always.</p>
+      </div>
+
+      <h3>Git workflow: branch, commit, pull request, merge</h3>
+      <p>You are one person, but you still work on branches. The habit is what employers test, and it protects you from your own bad afternoon.</p>
+      <div class="code">
+        <div class="code-head"><span class="lang">bash</span><span>one feature, start to merge</span></div>
+        <pre><code># 1. start from a clean main
+git switch main
+git pull
+
+# 2. branch for one small change
+git switch -c feat/downtime-blocks
+
+# 3. work, then look at what changed
+git status
+git diff
+
+# 4. commit in small steps with a real message
+git add sql/30_build_marts.sql
+git commit -m "Add downtime blocks to the utilisation mart"
+
+# 5. push the branch and open a pull request
+git push -u origin feat/downtime-blocks
+
+# 6. after review and merge, clean up
+git switch main
+git pull
+git branch -d feat/downtime-blocks</code></pre>
+      </div>
+      <p>
+        A pull request is a diff with a place to explain why. Even solo, write the description: what changed,
+        what you checked, and what you did not check. Your future self is the reviewer who needs it most.
+      </p>
+      <div class="code">
+        <div class="code-head"><span class="lang">text</span><span>.gitignore</span></div>
+        <pre><code>*.duckdb
+*.duckdb.wal
+.venv/
+__pycache__/
+.DS_Store</code></pre>
+      </div>
+      <p>
+        Never commit the database file. It is a build output, it is large, and it changes on every run.
+        Never commit real patient data either. This dataset is synthetic, which is exactly why it can live in the repo.
+      </p>
+
+      <h3>Exercises</h3>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 4.1</span><h4>Write the build script</h4></div>
+        <p>Create <code>build.sh</code> with all six steps. Run it twice and record the two row counts of <code>wh.fact_exam</code>.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code">
+            <div class="code-head"><span class="lang">bash</span></div>
+            <pre><code>chmod +x build.sh
+bash build.sh
+duckdb mri_ops.duckdb -c "SELECT count(*) FROM wh.fact_exam;"
+bash build.sh
+duckdb mri_ops.duckdb -c "SELECT count(*) FROM wh.fact_exam;"</code></pre>
+          </div>
+          <p class="small">Both runs return <strong>11,000</strong>. Same number twice is the proof. Write the two numbers in your README, with the date. That is an engineering log, not a screenshot.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 4.2</span><h4>Break it on purpose</h4></div>
+        <p>Add a step that loads the late feed with plain <code>INSERT</code> instead of an upsert. Run it twice. What happens to the row count?</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql">
+            <div class="code-head"><span class="lang">sql</span></div>
+            <pre><code>-- do NOT keep this in the build script
+INSERT INTO wh.fact_exam
+SELECT * FROM wh.fact_exam
+WHERE scheduled_date_key = 20260601;
+
+SELECT count(*) AS fact_rows FROM wh.fact_exam;</code></pre>
+          </div>
+          <p class="small">The count grows by the number of June exams every run, and distinct accessions stop matching row counts. This is the most common pipeline bug in the world. Feel it once, then never again.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 4.3</span><h4>Your first pull request</h4></div>
+        <p>Create the branch <code>feat/build-script</code>, commit <code>build.sh</code>, push it, and open a pull request with a three-line description.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code">
+            <div class="code-head"><span class="lang">bash</span></div>
+            <pre><code>git switch -c feat/build-script
+git add build.sh .gitignore
+git commit -m "Add idempotent build script"
+git push -u origin feat/build-script</code></pre>
+          </div>
+          <p class="small">PR description template: "Adds build.sh with six ordered steps. Ran twice, fact_exam stayed at 11,000. Did not test on a fresh clone yet." That last line is the useful one.</p>
+        </details>
+      </div>
+
+      <h3>Problems</h3>
+      <p class="small muted">Practice set: <a href="problems.html#week-4">Week 4 SQL tasks</a>: 4 easy, 4 medium, 2 hard. Write each query, then check the hint or the solution.</p>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 4.1</span><h4>Where does it fail?</h4><span class="small muted">easy</span></div>
+        <p>Your build fails at step 4 after step 3 already replaced staging. Which layers are now inconsistent, and what is the fastest safe recovery?</p>
+        <details class="solution"><summary>Show solution</summary>
+          <p><code>staging</code> is new, <code>wh</code> is old, <code>marts</code> read the old <code>wh</code>. Nothing is corrupt, but the layers disagree.
+          Recovery is to fix the failing statement and run the script again from step 1. This is safe because every step is
+          <code>CREATE OR REPLACE</code>. That is why re-runnability is worth the effort: it turns a failure into a retry.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 4.2</span><h4>Name the files</h4><span class="small muted">medium</span></div>
+        <p>Design file names for a new pipeline that also loads <code>scanner_alerts</code> and builds a second warehouse table. Keep the existing numbering scheme.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code">
+            <div class="code-head"><span class="lang">text</span></div>
+            <pre><code>sql/01_create_schema.sql
+sql/02_load_raw.sql
+sql/03_load_scanner_alerts.sql
+sql/10_build_staging.sql
+sql/11_build_staging_alerts.sql
+sql/20_build_warehouse.sql
+sql/21_build_fact_alert.sql
+sql/30_build_marts.sql
+sql/40_tests.sql</code></pre>
+          </div>
+          <p class="small">Two digits for the layer, two more for the step inside it. A new file can always be inserted without renumbering everything.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 4.3</span><h4>Undo without panic</h4><span class="small muted">medium</span></div>
+        <p>You committed a wrong <code>JOIN</code> on your branch and pushed. Write the commands to revert the commit safely, and say which command you should not use.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code">
+            <div class="code-head"><span class="lang">bash</span></div>
+            <pre><code>git log --oneline -5
+git revert &lt;commit-sha&gt;
+git push</code></pre>
+          </div>
+          <p class="small"><code>git revert</code> adds a new commit that undoes the old one, so history stays honest. Do not use <code>git reset --hard</code> on a pushed branch: it rewrites history other people may already have.</p>
+        </details>
+      </div>
+
+      <h3>Checkpoint</h3>
+      <ul class="checklist">
+        <li><input type="checkbox" data-task-id="w4d1-1" id="w4d1-1"><label for="w4d1-1">My repo has <code>sql/</code>, <code>data/csv/</code>, <code>tools/</code> and a README.</label></li>
+        <li><input type="checkbox" data-task-id="w4d1-2" id="w4d1-2"><label for="w4d1-2"><code>bash build.sh</code> runs end to end twice with the same row counts.</label></li>
+        <li><input type="checkbox" data-task-id="w4d1-3" id="w4d1-3"><label for="w4d1-3"><code>.gitignore</code> blocks <code>*.duckdb</code>.</label></li>
+        <li><input type="checkbox" data-task-id="w4d1-4" id="w4d1-4"><label for="w4d1-4">I opened and merged one pull request, solo or not.</label></li>
+      </ul>
+    </section>
+
+    <!-- ============================================================ DAY 2 -->
+    <section class="day" id="day-2">
+      <div class="day-head">
+        <span class="day-badge">Day 2</span>
+        <span class="badge">Performance</span>
+        <span class="small muted">75–90 min</span>
+      </div>
+      <h2>Performance: read the plan, then fix it</h2>
+      <p class="day-goal"><b>Goal:</b> read a query plan, see where the time goes, and use column projection and Parquet instead of guessing.</p>
+
+      <h3>Why this matters in an MRI suite</h3>
+      <p>
+        A three-plane localizer takes 20 seconds. A full cardiac study takes 45 minutes. You do not image the whole
+        body to look at one knee. Queries are the same: read only the columns and the rows you need,
+        or pay for the whole volume.
+      </p>
+
+      <h3>EXPLAIN versus EXPLAIN ANALYZE</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Command</th><th>Runs the query?</th><th>What you get</th><th>Use it when</th></tr></thead>
+          <tbody>
+            <tr><td><code>EXPLAIN</code></td><td>No</td><td>Planned steps, estimated rows</td><td>The query is slow or risky; you want to look before you pay</td></tr>
+            <tr><td><code>EXPLAIN ANALYZE</code></td><td>Yes</td><td>Real rows and real time per step</td><td>You need to know which step is actually slow</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>ask the engine</span></div>
+        <pre><code>EXPLAIN
+SELECT scanner_key, count(*) AS exams
+FROM wh.fact_exam
+WHERE status = 'completed'
+GROUP BY scanner_key;
+
+EXPLAIN ANALYZE
+SELECT scanner_key, count(*) AS exams
+FROM wh.fact_exam
+WHERE status = 'completed'
+GROUP BY scanner_key;</code></pre>
+      </div>
+      <p>The plan is a tree. Read it from the bottom up: the scan is the source, the group by is above it.</p>
+      <div class="diagram">╭─ Projection ──────────────────────╮
+│ Projections: CAST(#0 AS INTEGER), │
+│              #1                   │
+│ 9 rows                        0µs │
+╰─────────────────┬─────────────────╯
+╭─ Perfect Hash Group By ───────────╮
+│ Groups: #0                        │
+│ Aggregates: count_star()          │
+│ 9 rows                        0µs │
+╰─────────────────┒┎────────────────╯
+╭─ Table Scan ────┚┖────────────────╮
+│ Table: mri_ops.wh.fact_exam       │
+│ Type: Sequential Scan             │
+│ Projections: scanner_key          │
+│ Filters: status = 'completed'     │
+│ Row Groups Scanned: 1 / 1         │
+│ 10,578 rows                   0µs │
+╰───────────────────────────────────╯
+
+Total Time: 0.0014s      Data Read: 262.1 kB</div>
+      <p>
+        Three things to notice. The scan reads only <code>scanner_key</code>, not all 26 columns.
+        The filter is pushed into the scan, so rows are dropped as they are read.
+        And the group by holds 9 groups, which is 8 scanners plus one null group.
+      </p>
+
+      <h3>What actually costs time here</h3>
+      <p>
+        These numbers come from the lab database on this machine: 11,000 rows in <code>wh.fact_exam</code>.
+        The table is tiny, so treat the values as <strong>shape, not scale</strong>. Re-measure on your own laptop.
+      </p>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>Query</th><th>Median time</th><th>What it shows</th></tr></thead>
+          <tbody>
+            <tr><td><code>SELECT count(*) FROM wh.fact_exam</code></td><td>0.54 ms</td><td>Row count is near free</td></tr>
+            <tr><td><code>SELECT exam_id FROM wh.fact_exam</code></td><td>1.62 ms</td><td>One column is cheap</td></tr>
+            <tr><td><code>SELECT * FROM wh.fact_exam</code></td><td>24.25 ms</td><td>All 26 columns costs about 15× more</td></tr>
+            <tr><td><code>SELECT * FROM raw.exams</code></td><td>16.17 ms</td><td>Wide raw tables are expensive too</td></tr>
+            <tr><td>Month filter on <code>scheduled_date_key</code></td><td>0.84 ms</td><td>Zone maps skip row groups</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        The honest conclusion is narrow: on this data, <strong>column projection is the biggest lever you control</strong>.
+        Everything else is already faster than you can perceive. Do not "optimise" a 1 ms query. Do stop writing
+        <code>SELECT *</code> in the queries that feed a mart, because at 100 million rows the same pattern costs minutes.
+      </p>
+      <div class="callout callout--warn">
+        <span class="callout-title">Benchmarks lie politely</span>
+        <p>A laptop with a warm cache is not a server with 40 concurrent users. If you quote a speedup, say where you measured it,
+        on how many rows, and whether the cache was cold. Otherwise you are repeating marketing.</p>
+      </div>
+
+      <h3>Parquet: the file format your pipeline should hand over</h3>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>write, then read</span></div>
+        <pre><code>COPY (SELECT * FROM wh.fact_exam)
+TO 'exports/fact_exam.parquet' (FORMAT parquet);
+
+SELECT count(*) FROM 'exports/fact_exam.parquet';
+
+-- read it like a table, join it, filter it
+SELECT scanner_key, count(*) AS exams
+FROM 'exports/fact_exam.parquet'
+WHERE scheduled_date_key BETWEEN 20260101 AND 20260131
+GROUP BY scanner_key;</code></pre>
+      </div>
+      <p>
+        Parquet is columnar and compressed. The same 11,000-row fact table is 486,011 bytes as Parquet, about 475 kB,
+        which is smaller than the CSV export it came from. Reading it is fast because the engine only touches the columns
+        your query names.
+      </p>
+
+      <h3>One month per file</h3>
+      <p>
+        When a fact table grows, do not store one giant file. Write one file per month and read only the months you need.
+        This is called partitioning. It is the same idea as splitting a study into series: you open the series you want, not the whole exam.
+      </p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>January 2026 partition</span></div>
+        <pre><code>COPY (
+    SELECT * FROM wh.fact_exam
+    WHERE scheduled_date_key BETWEEN 20260101 AND 20260131
+) TO 'exports/fact_exam_2026_01.parquet' (FORMAT parquet);
+
+SELECT count(*) FROM 'exports/fact_exam_2026_01.parquet';</code></pre>
+      </div>
+      <p><strong>Result: 620 rows.</strong> One month, one file, one clear boundary. A report for January reads 620 rows instead of 11,000 today, and instead of 100 million in a few years.</p>
+      <div class="callout callout--mri">
+        <span class="callout-title">MRI connection: indexes vs zone maps</span>
+        <p>PostgreSQL keeps a B-tree index, like a printed protocol index at the console: jump straight to the page.
+        DuckDB keeps zone maps instead: a min and max value per column per row group, so whole blocks are skipped.
+        Zone maps cost nothing to maintain and work best on sorted or clustered data, such as a fact table ordered by date.</p>
+      </div>
+
+      <h3>Exercises</h3>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 4.2a</span><h4>Project before you aggregate</h4></div>
+        <p>Rewrite a <code>SELECT *</code> query to select only <code>exam_id</code>, <code>status</code> and <code>scan_minutes</code>, filtered to completed exams. Compare the two plans.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql">
+            <div class="code-head"><span class="lang">sql</span></div>
+            <pre><code>EXPLAIN ANALYZE
+SELECT exam_id, status, scan_minutes
+FROM wh.fact_exam
+WHERE status = 'completed';</code></pre>
+          </div>
+          <p class="small">The scan line lists only three projections instead of 26, and <code>Data Read</code> drops. The row count stays 10,578. Fewer bytes, same answer.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 4.2b</span><h4>Export the marts</h4></div>
+        <p>Export <code>marts.exam_wide</code> to <code>exports/exam_wide.parquet</code>, then count rows from the file and check the count matches the table.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql">
+            <div class="code-head"><span class="lang">sql</span></div>
+            <pre><code>COPY (SELECT * FROM marts.exam_wide) TO 'exports/exam_wide.parquet' (FORMAT parquet);
+
+SELECT (SELECT count(*) FROM marts.exam_wide)          AS table_rows,
+       (SELECT count(*) FROM 'exports/exam_wide.parquet') AS file_rows;</code></pre>
+          </div>
+          <p class="small">Both are 11,000. Export counts are a cheap reconciliation test: if the file is short, the export failed halfway and nobody noticed.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 4.2c</span><h4>Partition by year</h4></div>
+        <p>Write two Parquet files, one for 2025 and one for 2026, and one query that totals exams per year by reading both.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql">
+            <div class="code-head"><span class="lang">sql</span></div>
+            <pre><code>COPY (SELECT * FROM wh.fact_exam WHERE scheduled_date_key BETWEEN 20250101 AND 20251231)
+TO 'exports/fact_2025.parquet' (FORMAT parquet);
+
+COPY (SELECT * FROM wh.fact_exam WHERE scheduled_date_key BETWEEN 20260101 AND 20261231)
+TO 'exports/fact_2026.parquet' (FORMAT parquet);
+
+SELECT '2025' AS year, count(*) FROM 'exports/fact_2025.parquet'
+UNION ALL
+SELECT '2026', count(*) FROM 'exports/fact_2026.parquet';</code></pre>
+          </div>
+          <p class="small">A glob works too: <code>SELECT count(*) FROM 'exports/fact_*.parquet'</code>. One query, several files, no union needed.</p>
+        </details>
+      </div>
+
+      <h3>Problems</h3>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 4.1</span><h4>Find the extra column</h4><span class="small muted">easy</span></div>
+        <p>A colleague's mart query takes 40× longer than yours. Their query starts with <code>SELECT *</code> from a joined table. What do you look for first?</p>
+        <details class="solution"><summary>Show solution</summary>
+          <p>The projection. <code>SELECT *</code> after a join pulls every column from every joined table, including the ones
+          they never use. Replace it with the columns the report needs, in the order the report reads them. Measure again
+          before and after; do not claim a speedup you did not measure.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 4.2</span><h4>Filter on the right key</h4><span class="small muted">medium</span></div>
+        <p>Compare a filter on <code>scheduled_date_key</code> with a filter on <code>year(scheduled_at) = 2026</code>. Explain the difference in the plan.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql">
+            <div class="code-head"><span class="lang">sql</span></div>
+            <pre><code>EXPLAIN ANALYZE SELECT count(*) FROM wh.fact_exam WHERE scheduled_date_key BETWEEN 20260101 AND 20261231;
+EXPLAIN ANALYZE SELECT count(*) FROM wh.fact_exam WHERE year(scheduled_at) = 2026;</code></pre>
+          </div>
+          <p class="small">The first compares a stored integer and can skip row groups. The second calls a function on every row before it can compare, so the filter cannot be pushed into the scan. Keep a date key column for this reason.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 4.3</span><h4>Is it worth it?</h4><span class="small muted">hard</span></div>
+        <p>Your mart query takes 1 ms. A proposed rewrite adds three CTEs and takes 4 ms. Do you merge it? Write the decision and the reasoning in two sentences.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <p>No. The current query is already below the threshold where a person notices the delay, and the rewrite adds
+          complexity to maintain. Optimise where the cost is real: a report that runs 40 seconds, an export that runs nightly,
+          or a query whose cost grows with data volume. "Faster" is only valuable when someone is waiting.</p>
+        </details>
+      </div>
+
+      <h3>Checkpoint</h3>
+      <ul class="checklist">
+        <li><input type="checkbox" data-task-id="w4d2-1" id="w4d2-1"><label for="w4d2-1">I read a plan from the scan up to the aggregate.</label></li>
+        <li><input type="checkbox" data-task-id="w4d2-2" id="w4d2-2"><label for="w4d2-2">I can explain projection and filter pushdown in one sentence each.</label></li>
+        <li><input type="checkbox" data-task-id="w4d2-3" id="w4d2-3"><label for="w4d2-3">I exported and re-read a Parquet file.</label></li>
+        <li><input type="checkbox" data-task-id="w4d2-4" id="w4d2-4"><label for="w4d2-4">I measured before and after instead of guessing.</label></li>
+      </ul>
+    </section>
+
+    <!-- ============================================================ DAY 3 -->
+    <section class="day" id="day-3">
+      <div class="day-head">
+        <span class="day-badge">Day 3</span>
+        <span class="badge">Operations</span>
+        <span class="small muted">90 min</span>
+      </div>
+      <h2>Orchestration, run logs and backfills</h2>
+      <p class="day-goal"><b>Goal:</b> make the pipeline tell you what happened, fail loudly when a dependency is missing, and rebuild one month on request.</p>
+
+      <h3>Why this matters in an MRI suite</h3>
+      <p>
+        The scanner log records every event with a time and a code. When a study is missing, the technologist reads that
+        log. Your pipeline needs the same thing: a row per run, with a status. Without it, "the report looks wrong" is a
+        mystery instead of a five-minute lookup.
+      </p>
+
+      <h3>A run log table</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Column</th><th>Type</th><th>Means</th></tr></thead>
+          <tbody>
+            <tr><td><code>run_id</code></td><td>INTEGER</td><td>Order of runs</td></tr>
+            <tr><td><code>run_at</code></td><td>TIMESTAMP</td><td>When the step started</td></tr>
+            <tr><td><code>step</code></td><td>VARCHAR</td><td><code>build_fact</code>, <code>marts</code>, <code>tests</code></td></tr>
+            <tr><td><code>status</code></td><td>VARCHAR</td><td><code>success</code> or <code>failed</code></td></tr>
+            <tr><td><code>rows_affected</code></td><td>BIGINT</td><td>How much data moved</td></tr>
+            <tr><td><code>note</code></td><td>VARCHAR</td><td>Short message, for humans</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>log one run</span></div>
+        <pre><code>INSERT INTO raw.pipeline_run_log
+SELECT
+    (SELECT coalesce(max(run_id), 0) + 1 FROM raw.pipeline_run_log) AS run_id,
+    now()                                                            AS run_at,
+    'build_fact'                                                     AS step,
+    'success'                                                        AS status,
+    (SELECT count(*) FROM wh.fact_exam)                              AS rows_affected,
+    'full refresh'                                                   AS note;
+
+SELECT * FROM raw.pipeline_run_log ORDER BY run_id DESC LIMIT 5;</code></pre>
+      </div>
+      <p class="small muted">
+        First run writes <code>run_id = 1</code> with 11,000 rows. This works because the table starts empty and the
+        <code>max()</code> handles an empty table through <code>coalesce</code>.
+      </p>
+
+      <h3>Check dependencies, then fail fast</h3>
+      <p>A mart built from an empty fact table looks successful and is wrong. Check first. DuckDB has an <code>error()</code> function that raises an exception with your message.</p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>stop the run before it lies</span></div>
+        <pre><code>-- 1. show what exists
+SELECT 'dim_patient' AS step, count(*) AS rows FROM wh.dim_patient
+UNION ALL SELECT 'dim_scanner',  count(*) FROM wh.dim_scanner
+UNION ALL SELECT 'dim_protocol', count(*) FROM wh.dim_protocol
+UNION ALL SELECT 'fact_exam',    count(*) FROM wh.fact_exam;
+
+-- 2. fail loudly if a dependency is empty
+SELECT CASE
+         WHEN (SELECT count(*) FROM wh.fact_exam) = 0
+         THEN error('deps: wh.fact_exam is empty, stopping the mart build')
+         ELSE 0
+       END AS deps_ok;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>step</th><th>rows</th></tr></thead>
+          <tbody>
+            <tr><td>dim_patient</td><td>2,600</td></tr>
+            <tr><td>dim_scanner</td><td>8</td></tr>
+            <tr><td>dim_protocol</td><td>29</td></tr>
+            <tr><td>fact_exam</td><td>11,000</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>If <code>fact_exam</code> is empty, the second statement raises <code>deps: wh.fact_exam is empty, stopping the mart build</code> and the run stops. A failed run that shouts is worth ten silent reports.</p>
+      <div class="callout callout--danger">
+        <span class="callout-title">Silence is the bug</span>
+        <p>A pipeline that returns an empty result is more dangerous than one that crashes. Crashes get fixed.
+        Empty results get published, and someone presents "zero exams last month" to a director. Check your dependencies.</p>
+      </div>
+
+      <h3>Prove idempotency in two runs</h3>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>the same check before and after</span></div>
+        <pre><code>SELECT
+    count(*)                     AS fact_rows,
+    count(DISTINCT accession)    AS distinct_accessions,
+    count(*) - count(DISTINCT accession) AS duplicates
+FROM wh.fact_exam;</code></pre>
+      </div>
+      <p>Expect <code>11,000 / 11,000 / 0</code>. Run the load step again. It must still read <code>11,000 / 11,000 / 0</code>.</p>
+      <p>
+        The late feed has 465 rows. After deduplication on accession it holds 452 rows, and all 452 already exist in the
+        warehouse, so a correct upsert reports <strong>0 new rows and 452 updates</strong>. Zero is the right answer here.
+        A pipeline that adds 13 duplicate exams is the wrong answer, and it is the bug you are testing for.
+      </p>
+
+      <h3>Backfill one month</h3>
+      <p>A backfill means recomputing history because a definition changed. Scope it to one month, and delete before you insert.</p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>backfill May 2026 in the utilisation mart</span></div>
+        <pre><code>-- 1. how many rows will be replaced?
+SELECT count(*) AS rows_to_replace
+FROM marts.scanner_utilization_monthly
+WHERE year_month = '2026-05';
+
+-- 2. remove only that month
+DELETE FROM marts.scanner_utilization_monthly
+WHERE year_month = '2026-05';
+
+-- 3. rebuild the whole mart (it is small), or insert the month only
+--    .read sql/30_build_marts.sql
+
+-- 4. prove the month is back and nothing else moved
+SELECT count(*) AS may_rows
+FROM marts.scanner_utilization_monthly
+WHERE year_month = '2026-05';</code></pre>
+      </div>
+      <p><strong>8 rows</strong> before and after, because May 2026 has 8 scanners. If the count changes, your rebuild is wrong, not the data.</p>
+
+      <h3>Put it on a schedule</h3>
+      <div class="code">
+        <div class="code-head"><span class="lang">bash</span><span>cron, every morning at 02:00</span></div>
+        <pre><code>0 2 * * * cd /home/you/mri-ops-pipeline &amp;&amp; ./build.sh &gt;&gt; logs/build.log 2&gt;&amp;1</code></pre>
+      </div>
+      <div class="code">
+        <div class="code-head"><span class="lang">yaml</span><span>.github/workflows/nightly-build.yml</span></div>
+        <pre><code>name: nightly-build
+
+on:
+  schedule:
+    - cron: '0 9 * * *'   # 09:00 UTC, 02:00 in Oregon
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install DuckDB
+        run: pip install duckdb
+
+      - name: Build the lab
+        run: python tools/build_lab.py
+
+      - name: Run data tests
+        run: |
+          python - &lt;&lt;'PY'
+          import duckdb
+          con = duckdb.connect('mri_ops.duckdb')
+          rows = con.sql("""
+              SELECT count(*) FROM wh.fact_exam
+              WHERE status = 'completed' AND tat_minutes IS NULL
+          """).fetchall()
+          assert rows[0][0] &lt;= 200, f'false alarm: {rows[0][0]} reports missing'
+          print('tests ok')
+          PY</code></pre>
+      </div>
+      <p class="small muted">
+        A scheduled job needs a database that persists. In this lab the database is rebuilt from committed CSVs, so nothing
+        secret is needed. If you point it at a cloud warehouse, store the connection string in a repository secret,
+        never in the workflow file.
+      </p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>alert query: rows only when something is wrong</span></div>
+        <pre><code>SELECT
+    'completed exams without a report' AS check_name,
+    count(*)                          AS bad_rows
+FROM wh.fact_exam
+WHERE status = 'completed'
+  AND tat_minutes IS NULL
+HAVING count(*) &gt; 200;
+
+SELECT
+    'stale data' AS check_name,
+    max(scheduled_at) AS newest_exam,
+    date_diff('day', max(scheduled_at), now()) AS days_old
+FROM wh.fact_exam
+HAVING date_diff('day', max(scheduled_at), now()) &gt; 7;</code></pre>
+      </div>
+      <p>
+        Right now the first query returns 153, which is below the threshold of 200, so nothing alerts. The second returns
+        164 days, because this synthetic feed ends on 2026-06-30. It fires. That is a freshness test doing its job:
+        on a real nightly feed, seven days of silence means a broken interface.
+      </p>
+
+      <h3>Exercises</h3>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 4.3a</span><h4>Log the mart build</h4></div>
+        <p>Add a run log row for the marts step with the row count of <code>marts.exam_wide</code>.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql">
+            <div class="code-head"><span class="lang">sql</span></div>
+            <pre><code>INSERT INTO raw.pipeline_run_log
+SELECT
+    (SELECT coalesce(max(run_id), 0) + 1 FROM raw.pipeline_run_log),
+    now(),
+    'marts',
+    'success',
+    (SELECT count(*) FROM marts.exam_wide),
+    'exam_wide rebuilt';</code></pre>
+          </div>
+          <p class="small">rows_affected is 11,000. Log after the work, not before: a row that says "success" before the step runs is a lie waiting to happen.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 4.3b</span><h4>Fail on a missing dimension</h4></div>
+        <p>Write a statement that raises an error if <code>wh.dim_scanner</code> has fewer than 8 rows.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql">
+            <div class="code-head"><span class="lang">sql</span></div>
+            <pre><code>SELECT CASE
+         WHEN (SELECT count(*) FROM wh.dim_scanner) &lt; 8
+         THEN error('deps: dim_scanner has fewer than 8 scanners')
+         ELSE 0
+       END AS deps_ok;</code></pre>
+          </div>
+          <p class="small">Returns 0 today. Delete a row from a copy of the dimension and it raises. Always test that your guard can actually fire.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 4.3c</span><h4>Two runs, one number</h4></div>
+        <p>Run the late feed upsert twice and report <code>fact_rows</code>, <code>distinct_accessions</code> and <code>duplicates</code> after each run.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code">
+            <div class="code-head"><span class="lang">bash</span></div>
+            <pre><code>duckdb mri_ops.duckdb -c ".read sql/50_incremental_load.sql"
+duckdb mri_ops.duckdb -c "SELECT count(*) fact_rows, count(DISTINCT accession) acc FROM wh.fact_exam;"
+duckdb mri_ops.duckdb -c ".read sql/50_incremental_load.sql"
+duckdb mri_ops.duckdb -c "SELECT count(*) fact_rows, count(DISTINCT accession) acc FROM wh.fact_exam;"</code></pre>
+          </div>
+          <p class="small">Both reads return 11,000 and 11,000. If the second run returns 11,013, the feed was applied without dedup on accession.</p>
+        </details>
+      </div>
+
+      <h3>Problems</h3>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 4.1</span><h4>Find the failed run</h4><span class="small muted">easy</span></div>
+        <p>Write a query that returns only failed runs, newest first.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql">
+            <div class="code-head"><span class="lang">sql</span></div>
+            <pre><code>SELECT run_id, run_at, step, note
+FROM raw.pipeline_run_log
+WHERE status &lt;&gt; 'success'
+ORDER BY run_at DESC;</code></pre>
+          </div>
+          <p class="small">Zero rows today. This is the query you put on a wall display, because "no failed runs" is the only good answer.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 4.2</span><h4>Backfill without collateral damage</h4><span class="small muted">medium</span></div>
+        <p>Backfill the <code>report_tat_monthly</code> mart for March 2026 only. Prove that other months did not change.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql">
+            <div class="code-head"><span class="lang">sql</span></div>
+            <pre><code>SELECT year_month, count(*) AS rows FROM marts.report_tat_monthly GROUP BY 1 ORDER BY 1;
+
+DELETE FROM marts.report_tat_monthly WHERE year_month = '2026-03';
+-- rebuild, then insert only that month from the mart definition
+SELECT year_month, count(*) AS rows FROM marts.report_tat_monthly GROUP BY 1 ORDER BY 1;</code></pre>
+          </div>
+          <p class="small">Compare the two result sets. Only 2026-03 should come back with the same row count. A backfill that changes another month means your WHERE clause leaked.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 4.3</span><h4>What should the alert say?</h4><span class="small muted">hard</span></div>
+        <p>Design three alert queries for this pipeline: one for missing data, one for duplicates, one for stale data. State the threshold you chose and why.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql">
+            <div class="code-head"><span class="lang">sql</span></div>
+            <pre><code>-- 1. duplicates: any duplicate accession is a bug, threshold 0
+SELECT accession, count(*) AS rows FROM wh.fact_exam GROUP BY 1 HAVING count(*) &gt; 1;
+
+-- 2. completeness: more than 200 completed exams without a report
+SELECT count(*) AS missing_reports FROM wh.fact_exam
+WHERE status = 'completed' AND tat_minutes IS NULL HAVING count(*) &gt; 200;
+
+-- 3. freshness: nothing newer than 2 days
+SELECT date_diff('day', max(scheduled_at), now()) AS days_old
+FROM wh.fact_exam HAVING date_diff('day', max(scheduled_at), now()) &gt; 2;</code></pre>
+          </div>
+          <p class="small">Duplicates get a zero threshold because they are always wrong. The other two need a tolerance: 153 studies without a report is this dataset's normal backlog, so a threshold of 200 avoids a nightly false alarm. Tune thresholds from history, not from hope.</p>
+        </details>
+      </div>
+
+      <h3>Checkpoint</h3>
+      <ul class="checklist">
+        <li><input type="checkbox" data-task-id="w4d3-1" id="w4d3-1"><label for="w4d3-1">Every step of my build writes a run log row.</label></li>
+        <li><input type="checkbox" data-task-id="w4d3-2" id="w4d3-2"><label for="w4d3-2">My pipeline stops when a dependency is empty.</label></li>
+        <li><input type="checkbox" data-task-id="w4d3-3" id="w4d3-3"><label for="w4d3-3">I ran the load twice and proved 11,000 rows both times.</label></li>
+        <li><input type="checkbox" data-task-id="w4d3-4" id="w4d3-4"><label for="w4d3-4">I backfilled one month and checked the neighbours did not move.</label></li>
+      </ul>
+    </section>
+
+    <!-- ============================================================ DAY 4 -->
+    <section class="day" id="day-4">
+      <div class="day-head">
+        <span class="day-badge">Day 4</span>
+        <span class="badge badge--violet">Guided capstone</span>
+        <span class="small muted">3–4 hours</span>
+      </div>
+      <h2>Guided capstone build: MRI throughput and downtime command center</h2>
+      <p class="day-goal"><b>Goal:</b> build the full pipeline in your own <code>capstone/</code> folder, from raw files to tested marts, and publish it.</p>
+
+      <p>
+        The command center answers three questions every Monday morning: how much of each room's bookable time was used,
+        how long reports take to sign, and how much availability the fleet lost to downtime. Three marts, one fact table,
+        ten tests. The full brief and rubric are on the <a href="capstone.html">capstone page</a>.
+      </p>
+
+      <h3>The ten steps</h3>
+      <ol class="steps">
+        <li>
+          <b>Create the project and the branch</b><br>
+          <code>git switch -c feat/capstone</code> then <code>mkdir -p capstone/sql capstone/exports</code>.
+          Copy <code>data/csv/</code> into the project or point at the course data folder.
+          <em>Check:</em> <code>git status</code> shows your new folder and nothing else.
+        </li>
+        <li>
+          <b>Write your own schema and load files</b><br>
+          Copy the lab files as a starting point, then rewrite the names in your own style:
+          <code>capstone/sql/01_schema.sql</code>, <code>02_load_raw.sql</code>. Keep the four schemas
+          (<code>raw</code>, <code>staging</code>, <code>wh</code>, <code>marts</code>).
+          <em>Check:</em> <code>SELECT count(*) FROM raw.exams;</code> returns 11,160.
+        </li>
+        <li>
+          <b>Build staging with deduplication</b><br>
+          Use the pattern from <code>sql/10_build_staging.sql</code>: typed columns, <code>'Y'</code> to boolean,
+          and <code>ROW_NUMBER() OVER (PARTITION BY accession ORDER BY ingested_at DESC)</code>.
+          <em>Check:</em> <code>staging.stg_exams_dedup</code> has 11,000 rows, not 11,160.
+        </li>
+        <li>
+          <b>Build the dimensions</b><br>
+          <code>wh.dim_patient</code> (2,600), <code>wh.dim_scanner</code> (8), <code>wh.dim_protocol</code> (29),
+          <code>wh.dim_date</code> (1,096 days). Surrogate keys from <code>row_number()</code>, natural keys kept.
+          <em>Check:</em> no duplicate natural keys in any dimension.
+        </li>
+        <li>
+          <b>Build the fact table</b><br>
+          One row per exam, 26 columns, primary key on <code>exam_id</code>. Follow <code>sql/20_build_warehouse.sql</code>.
+          <em>Check:</em> 11,000 rows, 11,000 distinct accessions, 10,578 completed.
+        </li>
+        <li>
+          <b>Add downtime blocks</b><br>
+          Group <code>staging.stg_events</code> by scanner and month, sum <code>minutes_down</code>.
+          Total is <strong>54,009 minutes</strong> across 290 events, about 900 hours of lost availability.
+          <em>Check:</em> your monthly sums add back to 54,009.
+        </li>
+        <li>
+          <b>Build the utilisation mart</b><br>
+          Capacity is 600 minutes per weekday per scanner. Utilisation is scan minutes over capacity.
+          <em>Check:</em> fleet average is about 29.7% and no room exceeds 53.5%.
+        </li>
+        <li>
+          <b>Build the turnaround mart</b><br>
+          Median and p90 turnaround by month, priority and body part.
+          <em>Check:</em> fleet median is 143 minutes, p90 is 238 minutes.
+        </li>
+        <li>
+          <b>Run the tests and log the run</b><br>
+          Copy <code>sql/40_tests.sql</code>, then add one test of your own. Every test must return zero rows.
+          Write a run log row per step.
+          <em>Check:</em> ten tests, zero bad rows, ten log rows with <code>status = 'success'</code>.
+        </li>
+        <li>
+          <b>Write the README, export, and merge</b><br>
+          Architecture diagram, run instructions, three findings with numbers, one limitation.
+          Export the marts to Parquet, commit, push, open the pull request, merge.
+          <em>Check:</em> a stranger can clone the repo, run one command, and see your numbers.
+        </li>
+      </ol>
+
+      <div class="callout callout--mri">
+        <span class="callout-title">MRI connection: the QA phantom run</span>
+        <p>The physicist does not check whether the scanner "seems fine". They run the same phantom, compare to the same
+        baseline, and sign a sheet. Your ten tests are that sheet. If the numbers move, you stop and investigate
+        before a patient is scanned. Here, before a director reads the report.</p>
+      </div>
+
+      <h3>Your build script</h3>
+      <div class="code">
+        <div class="code-head"><span class="lang">bash</span><span>capstone/build.sh</span></div>
+        <pre><code>#!/usr/bin/env bash
+set -euo pipefail
+DB="capstone/capstone.duckdb"
+
+for step in 01_schema 02_load_raw 10_staging 20_warehouse 30_marts 40_tests; do
+  echo "== $step"
+  duckdb "$DB" -c ".read capstone/sql/$step.sql"
+done
+
+echo "== run log"
+duckdb "$DB" -c "SELECT step, status, rows_affected, run_at FROM raw.pipeline_run_log ORDER BY run_id DESC LIMIT 10;"</code></pre>
+      </div>
+
+      <h3>What a finished run looks like</h3>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>Check</th><th>Expected</th><th>If it differs</th></tr></thead>
+          <tbody>
+            <tr><td>raw.exams</td><td>11,160</td><td>Wrong folder or a partial CSV load</td></tr>
+            <tr><td>staging.stg_exams_dedup</td><td>11,000</td><td>Dedup key or ordering is wrong</td></tr>
+            <tr><td>wh.fact_exam</td><td>11,000 rows, 11,000 accessions</td><td>Join fan-out from series or injections</td></tr>
+            <tr><td>Completed exams</td><td>10,578</td><td>Status values changed in the feed</td></tr>
+            <tr><td>Downtime minutes</td><td>54,009</td><td>Events joined to the wrong scanner</td></tr>
+            <tr><td>Fleet utilisation</td><td>29.7% average</td><td>Capacity assumption differs from the brief</td></tr>
+            <tr><td>Report TAT</td><td>median 143, p90 238</td><td>Negative or zero TATs are being included</td></tr>
+            <tr><td>Completed without report</td><td>153</td><td>Your LEFT JOIN became an INNER JOIN</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Exercises</h3>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 4.4a</span><h4>Add a test of your own</h4></div>
+        <p>Write a test that fails if any scanner has more than 24 hours of downtime in a single day. It must return zero rows on this data.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql">
+            <div class="code-head"><span class="lang">sql</span></div>
+            <pre><code>SELECT scanner_id, CAST(started_at AS DATE) AS event_date, sum(minutes_down) AS minutes_down
+FROM staging.stg_events
+GROUP BY 1, 2
+HAVING sum(minutes_down) &gt; 1440;</code></pre>
+          </div>
+          <p class="small">Zero rows today. Note that overlapping events could break this rule in real data, which is exactly why the test exists.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 4.4b</span><h4>Recompute capacity</h4></div>
+        <p>Change the capacity model to 9 bookable hours per weekday. What is the fleet average utilisation now, and which scanner is highest?</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql">
+            <div class="code-head"><span class="lang">sql</span></div>
+            <pre><code>WITH capacity AS (
+    SELECT d.year_month, sc.scanner_key, count(*) * 540 AS capacity_minutes
+    FROM wh.dim_date d
+    CROSS JOIN wh.dim_scanner sc
+    WHERE d.is_weekend = FALSE
+      AND d.full_date BETWEEN DATE '2025-01-01' AND DATE '2026-06-30'
+    GROUP BY 1, 2
+)
+SELECT round(avg(100.0 * m.scan_minutes / c.capacity_minutes), 1) AS avg_util_pct
+FROM marts.scanner_utilization_monthly m
+JOIN capacity c ON c.year_month = m.year_month AND c.scanner_key = m.scanner_key;</code></pre>
+          </div>
+          <p class="small">The fleet average is <strong>33.0%</strong>, up from 29.7%, because the denominator shrank from 600 to 540 minutes. The ranking of rooms does not change. That is the useful lesson: the absolute number depends on your assumption, the comparison between rooms is more robust.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 4.4c</span><h4>Make the run fail</h4></div>
+        <p>Break the pipeline on purpose: delete the scanner dimension and run the marts. Add the guard that stops it, and confirm the guard fires.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql">
+            <div class="code-head"><span class="lang">sql</span></div>
+            <pre><code>SELECT CASE
+         WHEN (SELECT count(*) FROM wh.dim_scanner) &lt; 8
+         THEN error('deps: wh.dim_scanner must have 8 rows before marts')
+         ELSE 0
+       END AS deps_ok;</code></pre>
+          </div>
+          <p class="small">Put this as the first statement of <code>30_marts.sql</code>. Without it, the marts build with null scanner labels and the report shows a blank room.</p>
+        </details>
+      </div>
+
+      <h3>Problems</h3>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 4.1</span><h4>Add an uptime column</h4><span class="small muted">medium</span></div>
+        <p>Add <code>uptime_pct</code> per scanner for the whole window to the utilisation mart. Capacity is 600 minutes per weekday.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql">
+            <div class="code-head"><span class="lang">sql</span></div>
+            <pre><code>WITH days AS (
+    SELECT count(*) AS weekdays
+    FROM wh.dim_date
+    WHERE is_weekend = FALSE
+      AND full_date BETWEEN DATE '2025-01-01' AND DATE '2026-06-30'
+)
+SELECT
+    sc.scanner_id,
+    600 * (SELECT weekdays FROM days) AS capacity_minutes,
+    coalesce(sum(e.minutes_down), 0)  AS downtime_minutes,
+    round(100.0 * (1 - coalesce(sum(e.minutes_down), 0)
+        / (600.0 * (SELECT weekdays FROM days))), 1) AS uptime_pct
+FROM wh.dim_scanner sc
+LEFT JOIN staging.stg_events e ON e.scanner_id = sc.scanner_id
+GROUP BY 1
+ORDER BY uptime_pct;</code></pre>
+          </div>
+          <p class="small">Uptime runs from 96.3% (MR-101, 8,768 minutes down) to 97.8% (MR-105). A 1.5 percentage point gap is about 3,500 minutes a year, which is real money in a busy department.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 4.2</span><h4>Join the two stories</h4><span class="small muted">hard</span></div>
+        <p>Build one table per scanner and month with utilisation and downtime, and add a column that estimates how many exams the downtime displaced. State your assumption.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql">
+            <div class="code-head"><span class="lang">sql</span></div>
+            <pre><code>WITH weekdays AS (
+    SELECT count(*) AS n
+    FROM wh.dim_date
+    WHERE is_weekend = FALSE
+      AND full_date BETWEEN DATE '2026-05-01' AND DATE '2026-05-31'
+)
+SELECT
+    m.scanner_label,
+    m.utilization_pct,
+    m.downtime_minutes,
+    round(m.exams * 1.0 / ((SELECT n FROM weekdays) * 10), 2) AS exams_per_open_hour,
+    -- assumption: one lost open hour displaces the room's own exams per open hour
+    round((m.downtime_minutes / 60.0)
+          * (m.exams * 1.0 / ((SELECT n FROM weekdays) * 10)), 1) AS estimated_displaced_exams
+FROM marts.scanner_utilization_monthly m
+WHERE m.year_month = '2026-05'
+ORDER BY estimated_displaced_exams DESC;</code></pre>
+          </div>
+          <p class="small">May 2026 has 21 weekdays, so each room has 210 open hours. MR-102 lost 528 minutes (8.8 hours) and ran 0.48 exams per open hour, which is about <strong>4.2 displaced exams</strong>; MR-104 lost 145 minutes and lands near <strong>0.7</strong>. The formula is simple enough that a reviewer can argue with the assumption, which is the point: an estimate with a stated assumption is useful, an estimate without one is a rumour.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 4.3</span><h4>Fresh clone test</h4><span class="small muted">hard</span></div>
+        <p>Clone your capstone repo into a new folder and run it from zero. List every file or step that broke, then fix them.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code">
+            <div class="code-head"><span class="lang">bash</span></div>
+            <pre><code>cd /tmp
+git clone &lt;your-repo-url&gt; capstone-test
+cd capstone-test
+bash capstone/build.sh</code></pre>
+          </div>
+          <p class="small">Typical breaks: absolute paths to CSVs, a missing <code>exports/</code> folder, a database file that was gitignored and assumed to exist, and a README step you never wrote down. Fix each one in the repo, not on your laptop.</p>
+        </details>
+      </div>
+
+      <h3>Checkpoint</h3>
+      <ul class="checklist">
+        <li><input type="checkbox" data-task-id="w4d4-1" id="w4d4-1"><label for="w4d4-1">My capstone folder has SQL files, a build script and a README.</label></li>
+        <li><input type="checkbox" data-task-id="w4d4-2" id="w4d4-2"><label for="w4d4-2">The build runs from a fresh clone with one command.</label></li>
+        <li><input type="checkbox" data-task-id="w4d4-3" id="w4d4-3"><label for="w4d4-3">My ten tests return zero bad rows.</label></li>
+        <li><input type="checkbox" data-task-id="w4d4-4" id="w4d4-4"><label for="w4d4-4">My three findings have numbers and a limitation.</label></li>
+      </ul>
+    </section>
+
+    <!-- ============================================================ DAY 5 -->
+    <section class="day" id="day-5">
+      <div class="day-head">
+        <span class="day-badge">Day 5</span>
+        <span class="badge badge--violet">Solo work</span>
+        <span class="small muted">3–4 hours</span>
+      </div>
+      <h2>Solo capstone, rubric and portfolio</h2>
+      <p class="day-goal"><b>Goal:</b> pick your own capstone scope, build it alone, score it honestly, and practise the five-minute pitch.</p>
+
+      <h3>Choose a scope you can finish</h3>
+      <p>
+        The three solo briefs live on the <a href="capstone.html">capstone page</a>: throughput and downtime,
+        protocol efficiency, and patient access. Pick one. Do not merge two.
+        A finished narrow project beats an unfinished broad one every time a hiring manager looks.
+      </p>
+      <div class="card-grid">
+        <div class="card">
+          <span class="tag">Brief A</span>
+          <h4>Throughput and downtime</h4>
+          <p>Scanner utilisation, uptime, displaced capacity, and a monthly command-center mart.</p>
+        </div>
+        <div class="card">
+          <span class="tag">Brief B</span>
+          <h4>Protocol efficiency</h4>
+          <p>Planned sequence time vs actual exam time, with case-mix adjustment by body part and room.</p>
+        </div>
+        <div class="card">
+          <span class="tag">Brief C</span>
+          <h4>Patient access</h4>
+          <p>No-shows, cancellations lead time, language, insurance, and new vs returning patients.</p>
+        </div>
+      </div>
+
+      <h3>Rubric summary (100 points)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Area</th><th>Points</th><th>What earns full marks</th></tr></thead>
+          <tbody>
+            <tr><td>Data model</td><td>20</td><td>Clear grain, conformed dimensions, surrogate keys, documented ERD</td></tr>
+            <tr><td>SQL correctness</td><td>20</td><td>Numbers reconcile, no fan-out, no silent nulls, runs from zero</td></tr>
+            <tr><td>Pipeline quality</td><td>15</td><td>Ordered steps, idempotent, run log, dependency guard, Parquet export</td></tr>
+            <tr><td>Tests</td><td>15</td><td>Ten tests, thresholds justified, at least one test that has fired</td></tr>
+            <tr><td>Analysis</td><td>15</td><td>Three findings with numbers, one limitation stated honestly</td></tr>
+            <tr><td>Communication</td><td>15</td><td>README a manager can read in two minutes, five-minute pitch ready</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>README that does the work for you</h3>
+      <div class="code">
+        <div class="code-head"><span class="lang">markdown</span><span>README.md template</span></div>
+        <pre><code># MRI operations command center
+
+## The question
+How much bookable scanner time is used, how long reports take, and how much availability is lost to downtime?
+
+## Architecture
+CSV exports -> raw -> staging -> wh (star schema) -> marts -> Parquet
+
+## How to run
+    bash capstone/build.sh
+
+## Results
+- Fleet utilisation: 29.7% average, range 14.8% to 53.5%
+- Report turnaround: median 143 min, p90 238 min
+- Downtime: 54,009 minutes across 290 events (about 900 hours)
+- 153 completed exams have no signed report
+
+## Data model
+See docs/erd.md for the star schema and the grain statement.
+
+## Tests
+Ten tests in `sql/40_tests.sql`. Each returns the bad rows. Zero rows means pass.
+
+## Limitations
+- Capacity assumes 10 bookable hours per weekday and no weekend service.
+- 40 exams have no scanner, so they are excluded from room-level utilisation.
+- Synthetic data, flat report distribution across radiologists.</code></pre>
+      </div>
+
+      <h3>The five-minute pitch</h3>
+      <ol class="steps">
+        <li><b>Minute 1: the problem</b><br>One sentence a technologist would recognise: "Our 1.5T rooms run four minutes slower per study and nobody could say why."</li>
+        <li><b>Minute 2: the data</b><br>Four sources, 11,000 exams, what one row means, and what you had to clean.</li>
+        <li><b>Minute 3: the model</b><br>Show the star schema. Say the grain out loud: one row per exam.</li>
+        <li><b>Minute 4: the findings</b><br>Three numbers, then one recommendation. No dashboards required.</li>
+        <li><b>Minute 5: the limits</b><br>What you would check next with more time or more data. This is the part that makes you credible.</li>
+      </ol>
+
+      <h3>Ten interview questions, with model answers</h3>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Q1</span><h4>What is the grain of your fact table?</h4></div>
+        <p class="small muted">Answer: one row per exam, keyed by exam id, with accession as the business key. I check it with <code>count(*) = count(distinct accession)</code>.</p>
+      </div>
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Q2</span><h4>How do you handle a late-arriving exam?</h4></div>
+        <p class="small muted">Answer: deduplicate the feed on accession, then upsert on <code>exam_id</code> with <code>ON CONFLICT DO UPDATE</code>, so the second run updates instead of duplicating. Then rebuild the affected month of the mart.</p>
+      </div>
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Q3</span><h4>Why surrogate keys when the source already has ids?</h4></div>
+        <p class="small muted">Answer: source ids differ per system and can be reused after a migration. A surrogate key gives the warehouse a stable, compact join key, and it lets a Type 2 dimension keep several versions of the same natural key.</p>
+      </div>
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Q4</span><h4>When would you use SCD2?</h4></div>
+        <p class="small muted">Answer: when a past report must reflect the setting that was true on the exam date. In this project, protocol acquisition times changed in 2026, so <code>dim_protocol_scd2</code> keeps <code>valid_from</code> and <code>valid_to</code>.</p>
+      </div>
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Q5</span><h4>How do you prove the pipeline is correct?</h4></div>
+        <p class="small muted">Answer: ten SQL tests that return bad rows, a row-count reconciliation between staging and the fact table, and an idempotency check that runs the load twice and expects 11,000 rows both times.</p>
+      </div>
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Q6</span><h4>What breaks at 100× the data?</h4></div>
+        <p class="small muted">Answer: full refreshes stop being cheap, so the fact becomes incremental with partition pruning by month. Marts are rebuilt per month. Queries that call functions on the date column lose pushdown, so filters move to the date key.</p>
+      </div>
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Q7</span><h4>Why not just query the source tables?</h4></div>
+        <p class="small muted">Answer: the source is normalised for booking, not analysis, and it has duplicates and messy types. Every analyst would repeat the cleaning differently. The warehouse cleans once, in one place, with tests.</p>
+      </div>
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Q8</span><h4>A number looks wrong. What do you check first?</h4></div>
+        <p class="small muted">Answer: the grain and the join cardinality. Fan-out from series or injections is the usual cause, followed by a LEFT JOIN that became INNER and dropped unassigned exams.</p>
+      </div>
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Q9</span><h4>What is the difference between a full refresh and an incremental load?</h4></div>
+        <p class="small muted">Answer: a full refresh replaces the table and is simple and safe for small data. An incremental load applies only new or changed rows and needs a key, a watermark, and an upsert. I use full refresh for dimensions here and incremental for the fact.</p>
+      </div>
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Q10</span><h4>Show me something you would improve.</h4></div>
+        <p class="small muted">Answer: the capacity model. It assumes 10 bookable hours every weekday and no weekend service, which is wrong for a 24/7 site. I would model availability per day from the scanner event log instead of a constant.</p>
+      </div>
+
+      <h3>Publish it</h3>
+      <div class="code">
+        <div class="code-head"><span class="lang">bash</span><span>GitHub Pages, from your repo</span></div>
+        <pre><code># one-time: push the repo
+git remote add origin https://github.com/&lt;you&gt;/mri-ops-capstone.git
+git push -u origin main
+
+# then in the repo: Settings -> Pages -> Deploy from a branch -> main / root
+# add a .nojekyll file at the root so folders starting with _ are served</code></pre>
+      </div>
+      <p class="small muted">
+        Also publish a short write-up page: the question, the schema diagram, three findings, and a link to the SQL.
+        A recruiter will not run your pipeline. They will read one page for 90 seconds and decide.
+      </p>
+
+      <h3>Checkpoint</h3>
+      <ul class="checklist">
+        <li><input type="checkbox" data-task-id="w4d5-1" id="w4d5-1"><label for="w4d5-1">I picked one solo brief and wrote the scope in one paragraph.</label></li>
+        <li><input type="checkbox" data-task-id="w4d5-2" id="w4d5-2"><label for="w4d5-2">I scored my own work against the 100-point rubric.</label></li>
+        <li><input type="checkbox" data-task-id="w4d5-3" id="w4d5-3"><label for="w4d5-3">I practised the five-minute pitch out loud.</label></li>
+        <li><input type="checkbox" data-task-id="w4d5-4" id="w4d5-4"><label for="w4d5-4">I answered all ten interview questions without notes.</label></li>
+      </ul>
+    </section>
+
+    <div class="callout callout--mri" style="margin-top:44px;">
+      <span class="callout-title">You are done with the course. Start the capstone.</span>
+      <p>The capstone page has the full brief, the three solo options, the 100-point rubric and the submission checklist.
+      Build one thing well, test it, and publish it.</p>
+      <p style="margin-bottom:0;"><a class="btn btn--primary" href="capstone.html">Open the capstone →</a> <a class="btn" href="projects.html">All projects</a></p>
+    </div>
+
+  </main>
+</div>
+
+<footer class="footer">
+  <div class="footer-inner">
+    <div>
+      <strong style="color:var(--text);">MRI Ops SQL Bootcamp</strong><br>
+      Synthetic dataset · no protected health information.
+    </div>
+    <nav aria-label="Footer">
+      <a href="index.html">Overview</a>
+      <a href="setup.html">Lab setup</a>
+      <a href="postgres.html">PostgreSQL</a>
+      <a href="week-1.html">Week 1</a>
+      <a href="week-2.html">Week 2</a>
+      <a href="week-3.html">Week 3</a>
+      <a href="problems.html">Problems</a>
+      <a href="projects.html">Projects</a>
+      <a href="capstone.html">Capstone</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="assets/js/app.js"></script>
+</body>
+</html>

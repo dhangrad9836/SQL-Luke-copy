@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Project 1 — MRI operations exploratory analysis | MRI Ops SQL Bootcamp</title>
+<meta name="description" content="Guided project 1: a step-by-step SQL exploratory analysis of 11,160 MRI exams, scanners, protocols, no-shows and report turnaround, ending with a published README.">
+<link rel="stylesheet" href="assets/css/styles.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2334e0cf'/%3E%3Ctext x='16' y='22' font-family='monospace' font-size='14' font-weight='bold' text-anchor='middle' fill='%2304121a'%3ESQL%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <a class="brand" href="index.html">
+    <span class="brand-mark">MR</span>
+    <span>MRI Ops SQL Bootcamp<small>4 weeks · data engineering</small></span>
+  </a>
+  <button class="menu-toggle" type="button" aria-expanded="false">Menu</button>
+  <nav class="nav" aria-label="Main">
+    <a href="index.html">Overview</a>
+    <a href="setup.html">Lab setup</a>
+    <a href="postgres.html">Postgres</a>
+    <a href="week-1.html">Week 1</a>
+    <a href="week-2.html">Week 2</a>
+    <a href="week-3.html">Week 3</a>
+    <a href="week-4.html">Week 4</a>
+    <a href="problems.html">Problems</a>
+    <a href="projects.html">Projects</a>
+    <a href="capstone.html">Capstone</a>
+  </nav>
+  <span class="progress-pill" data-scope="page" title="Checklist progress on this page">
+    <span class="ring"></span>
+    <span class="js-progress-label">0%</span>
+  </span>
+</header>
+
+<div class="layout">
+  <aside class="sidebar" aria-label="Project 1 navigation">
+    <div class="side-group">
+      <p class="side-title">Project 1 · phases</p>
+      <a class="side-link" href="#phase-1"><span class="n">1</span> Frame the questions</a>
+      <a class="side-link" href="#phase-2"><span class="n">2</span> Set up the repo</a>
+      <a class="side-link" href="#phase-3"><span class="n">3</span> Volume by month</a>
+      <a class="side-link" href="#phase-4"><span class="n">4</span> Room speed</a>
+      <a class="side-link" href="#phase-5"><span class="n">5</span> Protocol mix</a>
+      <a class="side-link" href="#phase-6"><span class="n">6</span> Access and attrition</a>
+      <a class="side-link" href="#phase-7"><span class="n">7</span> Report turnaround</a>
+      <a class="side-link" href="#phase-8"><span class="n">8</span> Data quality section</a>
+      <a class="side-link" href="#phase-9"><span class="n">9</span> Write findings</a>
+      <a class="side-link" href="#phase-10"><span class="n">10</span> README and push</a>
+      <a class="side-link" href="#finish"><span class="n">✓</span> Checklist and rubric</a>
+    </div>
+    <div class="side-group">
+      <p class="side-title">Course</p>
+      <a class="side-link" href="projects.html"><span class="n">P</span> All projects</a>
+      <a class="side-link" href="project-2.html"><span class="n">></span> Project 2: warehouse</a>
+      <a class="side-link" href="project-3.html"><span class="n">></span> Project 3: pipeline</a>
+      <a class="side-link" href="capstone.html"><span class="n">C</span> Capstone</a>
+      <a class="side-link" href="week-1.html"><span class="n">1</span> Week 1 lessons</a>
+    </div>
+  </aside>
+
+  <main id="main" class="content">
+    <div class="page-head" id="overview">
+      <p class="eyebrow">Guided project 1 · 2–3 hours</p>
+      <h1>MRI operations exploratory analysis</h1>
+      <p class="lede">
+        A new imaging director walks into Northgate Imaging Center and asks one open question:
+        "how is the fleet actually performing?" You have 11,160 exams across 18 months,
+        eight scanners, three sites and a reporting system. This project turns that pile of exports
+        into six answers, three findings and a repo you can show.
+      </p>
+      <div class="meta-chips">
+        <span class="chip"><strong>10</strong> phases</span>
+        <span class="chip"><strong>6</strong> analysis queries</span>
+        <span class="chip"><strong>3</strong> findings</span>
+        <span class="chip">Skill level: <strong>Week 1 complete</strong></span>
+        <span class="chip">Engine: <strong>DuckDB</strong></span>
+      </div>
+      <p class="small muted" style="margin-top:16px;">
+        Before you start: build the lab with <a href="setup.html">the setup guide</a> and run the Walkthroughs in
+        <a href="postgres.html">PostgreSQL</a>
+      <a href="week-1.html">Week 1</a>. This project uses only the <code>raw</code> schema, so you need
+        <code>sql/01_create_schema.sql</code> and <code>sql/02_load_raw.sql</code>, nothing more.
+      </p>
+      <button class="btn btn--ghost sidebar-toggle" type="button" aria-expanded="false" style="margin-top:10px;">Show project menu</button>
+    </div>
+
+    <div class="callout callout--tip">
+      <span class="callout-title">What you are building</span>
+      <p>A folder called <code>project-01-eda/</code> with six numbered SQL files, a findings note and a README.
+      Every query is saved as its own file, because a screenshot of a result is not evidence. A file someone
+      can re-run is.</p>
+    </div>
+
+    <div class="callout callout--mri">
+      <span class="callout-title">Why this project looks like the job</span>
+      <p>Exploratory analysis is the first two weeks of every data engineering job you will ever do.
+      Before you model anything you have to know: how many rows, over what dates, with what gaps, and which numbers
+      do not add up. This project is that work, done properly, in public.</p>
+    </div>
+
+    <!-- ============================================================ PHASE 1 -->
+    <section class="day" id="phase-1">
+      <div class="day-head">
+        <span class="day-badge">Phase 1</span>
+        <span class="badge">Framing</span>
+        <span class="small muted">15 min</span>
+      </div>
+      <h2>Frame the questions before you write SQL</h2>
+      <p class="day-goal"><b>Goal:</b> turn a vague request into six questions that SQL can answer, and one sentence that says why each matters.</p>
+
+      <p>
+        The director did not ask for a dashboard. She asked how the fleet is performing. That is not queryable.
+        Your first job is to cut it into questions with a number at the end of them.
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Question</th><th>Decision it supports</th><th>Phase</th></tr></thead>
+          <tbody>
+            <tr><td>Q1</td><td>Is exam volume stable, growing or falling?</td><td>Whether to add or consolidate room hours</td><td>3</td></tr>
+            <tr><td>Q2</td><td>Which rooms carry volume and which run slow?</td><td>Where to move the next add-on slot</td><td>4</td></tr>
+            <tr><td>Q3</td><td>What is the protocol mix, and how much contrast work is it?</td><td>Staffing, coil and contrast stock planning</td><td>5</td></tr>
+            <tr><td>Q4</td><td>How often do patients not show, and where?</td><td>Reminder calls and overbooking policy</td><td>6</td></tr>
+            <tr><td>Q5</td><td>How long until a report is signed?</td><td>Radiologist coverage and reading room capacity</td><td>7</td></tr>
+            <tr><td>Q6</td><td>How trustworthy is the data itself?</td><td>Whether any of the above can be repeated</td><td>8</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Q6 is the one beginners skip, and it is the one that makes a project look professional. A director who
+        discovers a duplicate-counting problem after quoting a number stops trusting the analyst, not the data.
+      </p>
+      <div class="callout callout--warn">
+        <span class="callout-title">Write the questions down first</span>
+        <p>Put these six questions at the top of your README before you run a single query. It stops you from
+        writing twenty interesting queries and calling the pile an analysis.</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ PHASE 2 -->
+    <section class="day" id="phase-2">
+      <div class="day-head">
+        <span class="day-badge">Phase 2</span>
+        <span class="badge">Setup</span>
+        <span class="small muted">20 min</span>
+      </div>
+      <h2>Set up the project folder and your first commit</h2>
+      <p class="day-goal"><b>Goal:</b> a folder with a place for each query, under version control before the first query exists.</p>
+
+      <ol class="steps">
+        <li>
+          <b>Create the folder structure</b>
+          <p>One folder per project in a single portfolio repo. You will add project 2 and 3 to the same repo later.</p>
+          <div class="code"><div class="code-head"><span class="lang">bash</span><span>make the project</span></div><pre><code>cd ~/mri-sql-lab
+mkdir -p project-01-eda/queries
+cd project-01-eda</code></pre></div>
+          <p class="small muted">On Windows PowerShell the same commands work, with <code>cd $HOME\mri-sql-lab</code> first.</p>
+        </li>
+        <li>
+          <b>Write your setup file</b>
+          <p>Save this as <code>00_setup.sql</code>. It documents how the lab was built, so anyone can reproduce your numbers.</p>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span><span>00_setup.sql</span></div><pre><code>-- Project 1 · EDA setup
+-- Lab built from the course repo root with:
+--   duckdb mri_ops.duckdb &lt; sql/01_create_schema.sql
+--   duckdb mri_ops.duckdb &lt; sql/02_load_raw.sql
+--   duckdb mri_ops.duckdb &lt; sql/03_verify.sql
+--
+-- Expected raw row counts: exams 11160, series 69039, reports 10578,
+-- patients 2600, protocols 29, scanners 8, scanner_events 290.
+
+-- Confirm the date window before trusting any number.
+SELECT min(scheduled_at) AS first_exam,
+       max(scheduled_at) AS last_exam,
+       count(*)          AS exams
+FROM raw.exams;</code></pre></div>
+          <p class="small muted">Expect <code>2025-01-01 07:00:00</code> to <code>2026-06-30 17:40:00</code>, 11,160 exams.</p>
+        </li>
+        <li>
+          <b>Initialise git and commit</b>
+          <div class="code"><div class="code-head"><span class="lang">bash</span><span>version control from minute one</span></div><pre><code>git init
+git add 00_setup.sql
+git commit -m "Start project 1: EDA of MRI operations data"</code></pre></div>
+        </li>
+        <li>
+          <b>Open the folder in VS Code</b>
+          <p><code>code .</code> from the project folder. Keep the DuckDB panel open on the left and your <code>queries/</code> folder on the right.
+          Run files with the DuckDB extension, or from the terminal:</p>
+          <div class="code"><div class="code-head"><span class="lang">bash</span><span>run one query file</span></div><pre><code>duckdb mri_ops.duckdb -c ".read queries/01_monthly_volume.sql"</code></pre></div>
+        </li>
+      </ol>
+      <div class="callout callout--tip">
+        <span class="callout-title">What you should see</span>
+        <p><code>git log --oneline</code> shows one commit. <code>ls queries</code> is empty for now, which is correct:
+        you commit the setup before you write analysis. That is not ceremony, it gives you a clean point to return to
+        when an experiment goes wrong.</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ PHASE 3 -->
+    <section class="day" id="phase-3">
+      <div class="day-head">
+        <span class="day-badge">Phase 3</span>
+        <span class="badge">Query 1</span>
+        <span class="small muted">15 min</span>
+      </div>
+      <h2>Q1: exam volume by month</h2>
+      <p class="day-goal"><b>Goal:</b> prove the volume story before you say anything about capacity.</p>
+
+      <p>Save as <code>queries/01_monthly_volume.sql</code>.</p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>01_monthly_volume.sql</span></div>
+        <pre><code>SELECT
+    strftime(scheduled_at, '%Y-%m') AS month_key,
+    count(*)                        AS exams
+FROM raw.exams
+GROUP BY month_key
+ORDER BY month_key;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>month_key</th><th>exams</th><th>month_key</th><th>exams</th><th>month_key</th><th>exams</th></tr></thead>
+          <tbody>
+            <tr><td>2025-01</td><td>660</td><td>2025-07</td><td>654</td><td>2026-01</td><td>628</td></tr>
+            <tr><td>2025-02</td><td>573</td><td>2025-08</td><td>596</td><td>2026-02</td><td>580</td></tr>
+            <tr><td>2025-03</td><td>603</td><td>2025-09</td><td>627</td><td>2026-03</td><td>627</td></tr>
+            <tr><td>2025-04</td><td>634</td><td>2025-10</td><td>654</td><td>2026-04</td><td>637</td></tr>
+            <tr><td>2025-05</td><td>636</td><td>2025-11</td><td>565</td><td>2026-05</td><td>596</td></tr>
+            <tr><td>2025-06</td><td>602</td><td>2025-12</td><td>661</td><td>2026-06</td><td>627</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Eighteen rows, 18 months, one clear pattern: flat. Monthly volume sits between 565 and 661 for a year and a half.
+        That single observation reframes every later question. If volume is flat, then long waits and late reports are
+        not caused by growth. They are caused by how the rooms and readers are scheduled.
+      </p>
+      <div class="callout callout--tip">
+        <span class="callout-title">What you should see</span>
+        <p>18 rows. No gaps. <code>2025-11</code> is the low month at 565 and <code>2025-12</code> is the high at 661,
+        a spread of 96 exams, about 17%. A flat trend with a holiday dip is what a real department looks like.</p>
+      </div>
+      <p class="small muted">Commit: <code>git add queries/01_monthly_volume.sql &amp;&amp; git commit -m "Add monthly volume query"</code>.</p>
+    </section>
+
+    <!-- ============================================================ PHASE 4 -->
+    <section class="day" id="phase-4">
+      <div class="day-head">
+        <span class="day-badge">Phase 4</span>
+        <span class="badge">Query 2</span>
+        <span class="small muted">20 min</span>
+      </div>
+      <h2>Q2: which rooms carry volume, and which run slow</h2>
+      <p class="day-goal"><b>Goal:</b> compare rooms on two axes at once, and keep the exams that have no room.</p>
+
+      <p>Save as <code>queries/02_scanner_speed.sql</code>.</p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>02_scanner_speed.sql</span></div>
+        <pre><code>SELECT
+    scanner_id,
+    count(*)                                                            AS exams,
+    sum(CASE WHEN status = 'completed' THEN 1 ELSE 0 END)               AS completed,
+    round(avg(CASE WHEN status = 'completed'
+                   THEN date_diff('minute', started_at, ended_at) END), 1) AS avg_scan_minutes
+FROM raw.exams
+GROUP BY scanner_id
+ORDER BY exams DESC;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>scanner_id</th><th>exams</th><th>completed</th><th>avg_scan_minutes</th></tr></thead>
+          <tbody>
+            <tr><td>101</td><td>2,118</td><td>2,039</td><td>51.4</td></tr>
+            <tr><td>102</td><td>1,891</td><td>1,813</td><td>50.8</td></tr>
+            <tr><td>105</td><td>1,712</td><td>1,645</td><td>51.6</td></tr>
+            <tr><td>106</td><td>1,310</td><td>1,266</td><td>55.1</td></tr>
+            <tr><td>104</td><td>1,308</td><td>1,260</td><td>55.1</td></tr>
+            <tr><td>103</td><td>1,043</td><td>1,003</td><td>54.9</td></tr>
+            <tr><td>107</td><td>930</td><td>898</td><td>54.0</td></tr>
+            <tr><td>108</td><td>808</td><td>767</td><td>52.1</td></tr>
+            <tr><td>NULL</td><td>40</td><td>40</td><td>53.2</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Three 3T rooms (101, 102, 105) take about 51% of all exams between them and finish fastest. The 1.5T rooms
+        (103, 104, 106, 107) each run about 3–4 minutes longer per study. MR-108, the newest 3T room, carries the least
+        volume at 808 exams, which is what a recently added room looks like.
+      </p>
+      <div class="callout callout--warn">
+        <span class="callout-title">Keep the null group in the report</span>
+        <p>Forty exams have no scanner id. If you drop them, your total silently becomes 11,120 and your per-room
+        percentages are computed on the wrong base. Report the null row, then explain it.</p>
+      </div>
+      <div class="callout callout--tip">
+        <span class="callout-title">What you should see</span>
+        <p>9 rows including the null <code>scanner_id</code> row. Completed counts sum to 10,731 and the exam counts
+        sum to 11,160. If your sums differ, you filtered something out.</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ PHASE 5 -->
+    <section class="day" id="phase-5">
+      <div class="day-head">
+        <span class="day-badge">Phase 5</span>
+        <span class="badge">Query 3</span>
+        <span class="small muted">20 min</span>
+      </div>
+      <h2>Q3: protocol mix and contrast share</h2>
+      <p class="day-goal"><b>Goal:</b> join exams to protocols and describe the clinical workload, not just the count.</p>
+
+      <p>Save as <code>queries/03_protocol_mix.sql</code>. One query, one row per body part.</p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>03_protocol_mix.sql</span></div>
+        <pre><code>SELECT
+    e.body_part,
+    count(*)                                                              AS exams,
+    round(100.0 * sum(CASE WHEN p.requires_contrast = 'Y' THEN 1 ELSE 0 END)
+          / nullif(count(*), 0), 1)                                       AS contrast_pct,
+    count(DISTINCT e.protocol_id)                                         AS protocols_used
+FROM raw.exams e
+JOIN raw.protocols p USING (protocol_id)
+GROUP BY e.body_part
+ORDER BY exams DESC;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>body_part</th><th>exams</th><th>contrast_pct</th><th>protocols_used</th></tr></thead>
+          <tbody>
+            <tr><td>Body</td><td>2,916</td><td>39.0</td><td>5</td></tr>
+            <tr><td>Spine</td><td>1,846</td><td>32.6</td><td>3</td></tr>
+            <tr><td>Brain</td><td>1,777</td><td>67.9</td><td>3</td></tr>
+            <tr><td>Musculoskeletal</td><td>1,741</td><td>34.1</td><td>3</td></tr>
+            <tr><td>Vascular</td><td>1,154</td><td>0.0</td><td>2</td></tr>
+            <tr><td>Cardiac</td><td>1,134</td><td>47.0</td><td>2</td></tr>
+            <tr><td>Breast</td><td>592</td><td>100.0</td><td>1</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Brain work is the contrast-heavy category: 67.9% of brain exams need gadolinium, and breast is 100% by protocol.
+        That matters at 14:00 on a Tuesday, when someone has to start an IV and monitor the patient for the rest of the
+        slot. Vascular is the opposite case: no contrast at all, so those studies turn over faster.
+      </p>
+      <div class="callout callout--tip">
+        <span class="callout-title">What you should see</span>
+        <p>7 rows. The percentages sum to nothing meaningful, and that is fine: each row is its own base.
+        <code>protocols_used</code> adds up to 19 because the exam feed books one protocol row per protocol
+        name. The protocol library holds 29 rows: the other 10 are additional sequences on protocols that
+        were already booked. Counting <code>DISTINCT protocol_id</code> in <code>raw.exams</code> also gives 19.</p>
+      </div>
+      <p class="small muted">
+        Spot-check the join: <code>SELECT count(*) FROM raw.exams</code> is 11,160 and the sum of this table is 11,160,
+        so the inner join lost nothing. Always run that check before you trust a joined table.
+      </p>
+    </section>
+
+    <!-- ============================================================ PHASE 6 -->
+    <section class="day" id="phase-6">
+      <div class="day-head">
+        <span class="day-badge">Phase 6</span>
+        <span class="badge">Query 4</span>
+        <span class="small muted">20 min</span>
+      </div>
+      <h2>Q4: access and attrition</h2>
+      <p class="day-goal"><b>Goal:</b> measure the exams that never happen, overall and by service line.</p>
+
+      <p>Save as <code>queries/04_attrition.sql</code>. Two queries in one file: the fleet total, then the split.</p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>04_attrition.sql</span></div>
+        <pre><code>-- Fleet level
+SELECT
+    count(*)                                                            AS exams,
+    sum(CASE WHEN status = 'no-show' THEN 1 ELSE 0 END)                  AS no_shows,
+    sum(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END)                AS cancellations,
+    round(100.0 * sum(CASE WHEN status = 'no-show' THEN 1 ELSE 0 END)
+          / nullif(count(*), 0), 2)                                     AS no_show_pct,
+    round(100.0 * sum(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END)
+          / nullif(count(*), 0), 2)                                     AS cancel_pct
+FROM raw.exams;
+
+-- Service line level
+SELECT
+    body_part,
+    count(*)                                              AS exams,
+    sum(CASE WHEN status = 'no-show' THEN 1 ELSE 0 END)    AS no_shows,
+    round(100.0 * sum(CASE WHEN status = 'no-show' THEN 1 ELSE 0 END)
+          / nullif(count(*), 0), 2)                       AS no_show_pct
+FROM raw.exams
+GROUP BY body_part
+ORDER BY no_show_pct DESC;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>exams</th><th>no_shows</th><th>cancellations</th><th>no_show_pct</th><th>cancel_pct</th></tr></thead>
+          <tbody><tr><td>11,160</td><td>108</td><td>321</td><td>0.97</td><td>2.88</td></tr></tbody>
+        </table>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>body_part</th><th>exams</th><th>no_shows</th><th>no_show_pct</th></tr></thead>
+          <tbody>
+            <tr><td>Spine</td><td>1,846</td><td>27</td><td>1.46</td></tr>
+            <tr><td>Vascular</td><td>1,154</td><td>12</td><td>1.04</td></tr>
+            <tr><td>Breast</td><td>592</td><td>6</td><td>1.01</td></tr>
+            <tr><td>Musculoskeletal</td><td>1,741</td><td>15</td><td>0.86</td></tr>
+            <tr><td>Brain</td><td>1,777</td><td>15</td><td>0.84</td></tr>
+            <tr><td>Body</td><td>2,916</td><td>24</td><td>0.82</td></tr>
+            <tr><td>Cardiac</td><td>1,134</td><td>9</td><td>0.79</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Two things to say out loud. First, the absolute rates are small: one exam in 103 is a no-show.
+        Second, the spread across service lines is real but thin. Spine misses at 1.46%, nearly double Cardiac at 0.79%.
+        With only 27 spine no-shows, you cannot yet call that a pattern. You can call it a target for the next question:
+        are spine patients booked further out, or scheduled with a different reminder process?
+      </p>
+      <div class="callout callout--warn">
+        <span class="callout-title">Small denominators</span>
+        <p>Never rank small groups on percentage alone. 6 no-shows in 592 breast exams is 1.01%, but a single extra
+        no-show moves it by 0.17 points. Report the count next to the percentage, always.</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ PHASE 7 -->
+    <section class="day" id="phase-7">
+      <div class="day-head">
+        <span class="day-badge">Phase 7</span>
+        <span class="badge">Query 5</span>
+        <span class="small muted">20 min</span>
+      </div>
+      <h2>Q5: report turnaround time</h2>
+      <p class="day-goal"><b>Goal:</b> describe waiting with a distribution, not one average.</p>
+
+      <p>Save as <code>queries/05_turnaround.sql</code>.</p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>05_turnaround.sql</span></div>
+        <pre><code>SELECT
+    count(*)                                                                  AS reports,
+    round(avg(date_diff('minute', dictation_start, signed_at)), 1)            AS mean_tat,
+    round(quantile_cont(date_diff('minute', dictation_start, signed_at), 0.5), 1) AS median_tat,
+    round(quantile_cont(date_diff('minute', dictation_start, signed_at), 0.9), 1) AS p90_tat,
+    sum(CASE WHEN date_diff('minute', dictation_start, signed_at) &lt;= 60
+             THEN 1 ELSE 0 END)                                               AS within_60,
+    round(100.0 * sum(CASE WHEN date_diff('minute', dictation_start, signed_at) &lt;= 60
+             THEN 1 ELSE 0 END) / nullif(count(*), 0), 1)                     AS pct_within_60
+FROM raw.reports;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>reports</th><th>mean_tat</th><th>median_tat</th><th>p90_tat</th><th>within_60</th><th>pct_within_60</th></tr></thead>
+          <tbody><tr><td>10,578</td><td>168.0</td><td>143.0</td><td>238.0</td><td>1,652</td><td>15.6</td></tr></tbody>
+        </table>
+      </div>
+      <p>
+        Median turnaround is 2 hours 23 minutes. One report in ten takes longer than 3 hours 58 minutes.
+        Only 15.6% of reports are signed within the hour. For a STAT head CT that would be a clinical problem;
+        in MRI most of this work is routine, so the number is a coverage question, not an emergency.
+      </p>
+      <div class="callout callout--tip">
+        <span class="callout-title">What you should see</span>
+        <p>One row, six columns. The mean (168.0) sits above the median (143.0), which tells you a tail of slow reports
+        is pulling the average up. That is exactly why you report both.</p>
+      </div>
+      <p class="small muted">
+        After deduplication in project 2, the same measure becomes 1,630 reports within 60 minutes, because 22 duplicate
+        exam rows carry duplicate reports. Keep that difference in mind when you compare projects.
+      </p>
+    </section>
+
+    <!-- ============================================================ PHASE 8 -->
+    <section class="day" id="phase-8">
+      <div class="day-head">
+        <span class="day-badge">Phase 8</span>
+        <span class="badge">Query 6</span>
+        <span class="small muted">20 min</span>
+      </div>
+      <h2>Q6: the data quality section</h2>
+      <p class="day-goal"><b>Goal:</b> find the three problems that make the earlier numbers conditional, and write them down before someone else does.</p>
+
+      <p>Save as <code>queries/06_data_quality.sql</code>.</p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>06_data_quality.sql</span></div>
+        <pre><code>-- 1. Duplicate studies: the same accession arriving twice from two feeds
+SELECT
+    count(*)                        AS rows,
+    count(DISTINCT accession)       AS distinct_accessions,
+    count(*) - count(DISTINCT accession) AS duplicate_rows
+FROM raw.exams;
+
+-- 2. Exams with no scanner assigned
+SELECT count(*) AS unassigned_exams
+FROM raw.exams
+WHERE scanner_id IS NULL;
+
+-- 3. Completed exams with no signed report
+SELECT count(*) AS completed_without_report
+FROM raw.exams e
+LEFT JOIN raw.reports r USING (exam_id)
+WHERE e.status = 'completed'
+  AND r.report_id IS NULL;
+
+-- 4. Impossible durations: a scan that ended before it started
+SELECT count(*) AS impossible_durations
+FROM raw.exams
+WHERE ended_at &lt; started_at;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Check</th><th>Result</th><th>What it means</th></tr></thead>
+          <tbody>
+            <tr><td>Duplicate rows</td><td>160</td><td>11,160 rows for 11,000 accessions. Counts are inflated by about 1.5%.</td></tr>
+            <tr><td>Unassigned exams</td><td>40</td><td>No room recorded. Room-level shares use 11,120 as their real base.</td></tr>
+            <tr><td>Completed, no report</td><td>153</td><td>1.4% of completed studies have no signed report in the export.</td></tr>
+            <tr><td>Impossible durations</td><td>0</td><td>Timestamps are internally consistent. Good news, and worth stating.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        This section is the difference between an analysis and a claim. Write it in the README even when the numbers
+        are unflattering, especially then. A director can act on "our volume is 1.5% overstated by interface duplicates".
+        She cannot act on a number nobody qualified.
+      </p>
+      <div class="callout callout--mri">
+        <span class="callout-title">Where duplicates really come from</span>
+        <p>In imaging it is almost always an interface, not a person. The RIS writes the study when it is booked,
+        the modality writes it again when the exam starts, and a middleware layer forwards both. You inherit the
+        problem in SQL and fix it in project 2 with a deduplication rule keyed on accession.</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ PHASE 9 -->
+    <section class="day" id="phase-9">
+      <div class="day-head">
+        <span class="day-badge">Phase 9</span>
+        <span class="badge">Write-up</span>
+        <span class="small muted">25 min</span>
+      </div>
+      <h2>Write three findings, not ten observations</h2>
+      <p class="day-goal"><b>Goal:</b> turn results into three statements a manager can act on, each with a number and a consequence.</p>
+
+      <p>Use this shape for every finding: <strong>observation → number → so what</strong>. Save as <code>FINDINGS.md</code>.</p>
+      <div class="code">
+        <div class="code-head"><span class="lang">markdown</span><span>FINDINGS.md</span></div>
+        <pre><code># Findings — MRI operations, Jan 2025 to Jun 2026
+
+## 1. Volume is flat, so capacity is a scheduling problem
+Observation: monthly exam volume stays between 565 and 661 for 18 months.
+Number: 11,160 exams, mean 620 per month, no month above 661.
+So what: adding room hours will not fix delays. Moving existing slots between
+rooms and protocols is the cheaper lever.
+
+## 2. The 1.5T rooms run 3-4 minutes longer per study
+Observation: 1.5T rooms average 54.0-55.1 minutes per completed exam.
+Number: 3T rooms average 50.8-51.6 minutes; the gap is 3-4 minutes on every exam.
+So what: a single 60-minute slot length for all rooms either wastes 3T capacity
+or overruns the 1.5T rooms by the end of the day. Use per-room slot lengths.
+
+## 3. Reports are the slowest part of the patient journey
+Observation: median report turnaround is 143 minutes, p90 is 238 minutes.
+Number: 1,652 of 10,578 reports (15.6%) are signed within 60 minutes.
+So what: the bottleneck is reading capacity, not scanner throughput. Test a
+dedicated morning reading block before investing in more scan time.
+
+## Limitations
+- 160 duplicate exam rows inflate all counts by about 1.5%.
+- 40 exams have no room assigned, so room-level shares use 11,120 as the base.
+- 153 completed exams have no report, so turnaround is measured on 10,578 reports.
+- Turnaround is dictation start to signature. It excludes the time the
+  radiologist spends reviewing images before dictating.
+- Synthetic data: distributions are plausible, not real.</code></pre>
+      </div>
+      <div class="callout callout--warn">
+        <span class="callout-title">Three is the limit</span>
+        <p>If you list ten findings, the reader remembers none. Pick the three that change a decision, put the rest in an
+        appendix, and let the director ask follow-up questions.</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ PHASE 10 -->
+    <section class="day" id="phase-10">
+      <div class="day-head">
+        <span class="day-badge">Phase 10</span>
+        <span class="badge">Publish</span>
+        <span class="small muted">25 min</span>
+      </div>
+      <h2>Build the README and push</h2>
+      <p class="day-goal"><b>Goal:</b> a repo page that a hiring manager can read in two minutes and a technical reviewer can respect in ten.</p>
+
+      <p>Save as <code>README.md</code> in <code>project-01-eda/</code>. Replace the bracketed parts with your own text.</p>
+      <div class="code">
+        <div class="code-head"><span class="lang">markdown</span><span>README.md template</span></div>
+        <pre><code># MRI operations exploratory analysis
+
+SQL analysis of 11,160 MRI exams across 8 scanners and 3 sites, Jan 2025 - Jun 2026.
+
+## The question
+How is the imaging fleet performing: volume, room speed, protocol mix,
+patient access and report turnaround?
+
+## Data
+| Table | Rows | Grain |
+| --- | --- | --- |
+| raw.exams | 11,160 | one booked study (accession) |
+| raw.reports | 10,578 | one signed report per exam |
+| raw.series | 69,039 | one DICOM series |
+| raw.scanners | 8 | one MRI room |
+| raw.protocols | 29 | one protocol / sequence |
+| raw.patients | 2,600 | one de-identified patient |
+| raw.scanner_events | 290 | one downtime or maintenance event |
+
+Synthetic data, no protected health information.
+
+## Method
+1. Framed six questions before writing SQL.
+2. Wrote one saved query per question in `queries/`.
+3. Checked every joined total against its source table.
+4. Ran four data quality checks and reported the problems.
+
+## Findings
+| # | Finding | Number |
+| - | ------- | ------ |
+| 1 | Volume is flat | 565-661 exams per month |
+| 2 | 1.5T rooms run longer | 54.0-55.1 vs 50.8-51.6 min per exam |
+| 3 | Reports are the bottleneck | median 143 min, 15.6% within 60 min |
+
+Full detail in [FINDINGS.md](FINDINGS.md).
+
+## Limitations
+160 duplicate exam rows, 40 unassigned exams, 153 completed exams without a
+report, turnaround measured from dictation to signature.
+
+## How to reproduce
+    duckdb mri_ops.duckdb &lt; sql/01_create_schema.sql
+    duckdb mri_ops.duckdb &lt; sql/02_load_raw.sql
+    duckdb mri_ops.duckdb -c ".read queries/01_monthly_volume.sql"
+
+## Layout
+    project-01-eda/
+      00_setup.sql
+      queries/01_monthly_volume.sql ... 06_data_quality.sql
+      FINDINGS.md
+      README.md</code></pre>
+      </div>
+      <p>Then push everything:</p>
+      <div class="code">
+        <div class="code-head"><span class="lang">bash</span><span>publish</span></div>
+        <pre><code>git add .
+git commit -m "Complete project 1: EDA findings and README"
+git remote add origin https://github.com/&lt;your-username&gt;/mri-sql-portfolio.git
+git branch -M main
+git push -u origin main</code></pre>
+      </div>
+      <div class="callout callout--tip">
+        <span class="callout-title">What you should see</span>
+        <p>Your repo page renders the README with the table and the findings. Open the link in a private window:
+        that is what a recruiter sees. If the table breaks, you missed a pipe character.</p>
+      </div>
+      <p class="small muted">
+        Optional but strong: publish a one-page GitHub Pages site for the project using the same workflow as this course.
+        <a href="setup.html">The setup guide</a> has the steps.
+      </p>
+    </section>
+
+    <div class="callout callout--warn" style="margin-top:36px;">
+      <span class="callout-title">Common mistakes in this project</span>
+      <ul>
+        <li>Reporting the fleet total after an inner join, so 40 exams disappear without a note.</li>
+        <li>Quoting a mean turnaround time and hiding the p90 that shows the tail.</li>
+        <li>Ranking body parts on no-show percentage when the counts are below 30.</li>
+        <li>Computing room averages with <code>avg(...)</code> over rows where <code>ended_at</code> is null; the denominator silently drops.</li>
+        <li>Forgetting the data quality section because the numbers looked fine.</li>
+        <li>Committing <code>mri_ops.duckdb</code>. Add it to <code>.gitignore</code>; it is 20 MB of reproducible output.</li>
+      </ul>
+    </div>
+
+    <h2 id="stuck">If you get stuck</h2>
+    <ul>
+      <li><strong>Query returns nothing.</strong> Check the date range first: <code>SELECT min(scheduled_at), max(scheduled_at) FROM raw.exams;</code></li>
+      <li><strong>Counts are lower than 11,160.</strong> You have a join. Compare <code>count(*)</code> before and after the join.</li>
+      <li><strong>Averages look wrong.</strong> You averaged over nulls. Add <code>WHERE ended_at IS NOT NULL</code> and recompute.</li>
+      <li><strong>DuckDB says a function does not exist.</strong> You are probably using a PostgreSQL function. The course pages mark the DuckDB form.</li>
+      <li><strong>Git push rejected.</strong> Run <code>git pull --rebase origin main</code>, then push again.</li>
+      <li><strong>You cannot reproduce a number.</strong> Run it twice in the same session, then restart DuckDB. If it changes, you have a non-deterministic query and you need to know why.</li>
+    </ul>
+
+    <h2 id="finish">Submission checklist</h2>
+    <ul class="checklist">
+      <li><input type="checkbox" data-task-id="p1-1" id="p1-1"><label for="p1-1">Six numbered SQL files in <code>queries/</code>, one per question.</label></li>
+      <li><input type="checkbox" data-task-id="p1-2" id="p1-2"><label for="p1-2">Every query runs from a clean database without edits.</label></li>
+      <li><input type="checkbox" data-task-id="p1-3" id="p1-3"><label for="p1-3">Monthly volume table has 18 rows, 2025-01 to 2026-06.</label></li>
+      <li><input type="checkbox" data-task-id="p1-4" id="p1-4"><label for="p1-4">Room table includes the null <code>scanner_id</code> row and a note about it.</label></li>
+      <li><input type="checkbox" data-task-id="p1-5" id="p1-5"><label for="p1-5">Jan 2025 to Jun 2026 totals reconcile to 11,160 exams.</label></li>
+      <li><input type="checkbox" data-task-id="p1-6" id="p1-6"><label for="p1-6">Turnaround reported as median and p90, not just a mean.</label></li>
+      <li><input type="checkbox" data-task-id="p1-7" id="p1-7"><label for="p1-7">Data quality section lists duplicates, unassigned exams and missing reports.</label></li>
+      <li><input type="checkbox" data-task-id="p1-8" id="p1-8"><label for="p1-8">Three findings, each with observation, number and so what.</label></li>
+      <li><input type="checkbox" data-task-id="p1-9" id="p1-9"><label for="p1-9">Limitations section is honest and specific.</label></li>
+      <li><input type="checkbox" data-task-id="p1-10" id="p1-10"><label for="p1-10">README renders correctly on GitHub, with the findings table.</label></li>
+      <li><input type="checkbox" data-task-id="p1-11" id="p1-11"><label for="p1-11"><code>mri_ops.duckdb</code> is in <code>.gitignore</code> and not committed.</label></li>
+      <li><input type="checkbox" data-task-id="p1-12" id="p1-12"><label for="p1-12">Repo is pushed and the README link opens in a private window.</label></li>
+    </ul>
+
+    <h2>Rubric (20 points)</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Criterion</th><th>Points</th><th>What earns full marks</th></tr></thead>
+        <tbody>
+          <tr><td>Question framing</td><td>3</td><td>Six questions, each with a decision attached, written before the queries.</td></tr>
+          <tr><td>Correctness</td><td>6</td><td>All totals reconcile to source tables. Duplicates and nulls handled and disclosed, not hidden.</td></tr>
+          <tr><td>SQL quality</td><td>4</td><td>One query per file, readable aliases, comments explain why, no <code>SELECT *</code> in final files.</td></tr>
+          <tr><td>Analysis depth</td><td>4</td><td>Distributions, not just averages. Small denominators flagged. Comparisons that change a decision.</td></tr>
+          <tr><td>Communication</td><td>2</td><td>Three findings in observation → number → so what. README readable in two minutes.</td></tr>
+          <tr><td>Reproducibility</td><td>1</td><td>Setup documented, database not committed, commands copy-pasteable.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout callout--mri" style="margin-top:40px;">
+      <span class="callout-title">Next</span>
+      <p>You have answers, but the numbers are stitched together by hand. Project 2 turns the same data into a star
+      schema with stable keys, so every future question is a join instead of a copy-paste.</p>
+      <p style="margin-bottom:0;"><a class="btn btn--primary" href="project-2.html">Open Project 2 →</a> <a class="btn" href="projects.html">All projects</a></p>
+    </div>
+
+  </main>
+</div>
+
+<footer class="footer">
+  <div class="footer-inner">
+    <div>
+      <strong style="color:var(--text);">MRI Ops SQL Bootcamp</strong><br>
+      Synthetic dataset · no protected health information.
+    </div>
+    <nav aria-label="Footer">
+      <a href="index.html">Overview</a>
+      <a href="setup.html">Lab setup</a>
+      <a href="postgres.html">PostgreSQL</a>
+      <a href="week-1.html">Week 1</a>
+      <a href="week-2.html">Week 2</a>
+      <a href="week-3.html">Week 3</a>
+      <a href="week-4.html">Week 4</a>
+      <a href="problems.html">Problems</a>
+      <a href="projects.html">Projects</a>
+      <a href="capstone.html">Capstone</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="assets/js/app.js"></script>
+</body>
+</html>

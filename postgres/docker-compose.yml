@@ -1,0 +1,39 @@
+# PostgreSQL 16 lab for the MRI Ops SQL Bootcamp.
+# Save this file where it is (postgres/) and run every command from the repo root:
+#   docker compose -f postgres/docker-compose.yml up -d
+#   docker compose -f postgres/docker-compose.yml run --rm client -f postgres/01_create_schema.sql
+
+services:
+  db:
+    image: postgres:16
+    container_name: mri_pg
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mri
+      POSTGRES_PASSWORD: change_me_locally
+      POSTGRES_DB: mri_ops
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  # A psql client that can see the CSVs. Used by \copy in 02_load_raw.sql,
+  # because \copy reads the file on the client machine, not on the server.
+  client:
+    image: postgres:16
+    profiles: ["tools"]
+    depends_on:
+      - db
+    environment:
+      PGHOST: db
+      PGPORT: 5432
+      PGUSER: mri
+      PGPASSWORD: change_me_locally
+      PGDATABASE: mri_ops
+    entrypoint: ["psql"]
+    working_dir: /course
+    volumes:
+      - ..:/course
+
+volumes:
+  pgdata:

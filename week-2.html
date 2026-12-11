@@ -1,0 +1,1775 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Week 2 — Modeling and production SQL | MRI Ops SQL Bootcamp</title>
+<meta name="description" content="Week 2 of the MRI Ops SQL Bootcamp: data types and casting, DDL and DML, deduplication, a star schema warehouse with surrogate keys, incremental upserts, SCD2 and ten data quality tests.">
+<link rel="stylesheet" href="assets/css/styles.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2334e0cf'/%3E%3Ctext x='16' y='22' font-family='monospace' font-size='14' font-weight='bold' text-anchor='middle' fill='%2304121a'%3ESQL%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <a class="brand" href="index.html">
+    <span class="brand-mark">MR</span>
+    <span>MRI Ops SQL Bootcamp<small>4 weeks · data engineering</small></span>
+  </a>
+  <button class="menu-toggle" type="button" aria-expanded="false">Menu</button>
+  <nav class="nav" aria-label="Main">
+    <a href="index.html">Overview</a>
+    <a href="setup.html">Lab setup</a>
+    <a href="postgres.html">Postgres</a>
+    <a href="week-1.html">Week 1</a>
+    <a href="week-2.html">Week 2</a>
+    <a href="week-3.html">Week 3</a>
+    <a href="week-4.html">Week 4</a>
+    <a href="problems.html">Problems</a>
+    <a href="projects.html">Projects</a>
+    <a href="capstone.html">Capstone</a>
+  </nav>
+  <span class="progress-pill" data-scope="page" title="Checklist progress on this page">
+    <span class="ring"></span>
+    <span class="js-progress-label">0%</span>
+  </span>
+</header>
+
+<div class="layout">
+  <aside class="sidebar" aria-label="Week 2 navigation">
+    <div class="side-group">
+      <p class="side-title">Week 2 · Modeling</p>
+      <a class="side-link" href="#overview"><span class="n">0</span> Week overview</a>
+      <a class="side-link" href="#day-1"><span class="n">1</span> Types and casting</a>
+      <a class="side-link" href="#day-2"><span class="n">2</span> DML and deduplication</a>
+      <a class="side-link" href="#day-3"><span class="n">3</span> Star schema</a>
+      <a class="side-link" href="#day-4"><span class="n">4</span> Incremental and SCD2</a>
+      <a class="side-link" href="#day-5"><span class="n">5</span> Data quality tests</a>
+      <a class="side-link" href="#project"><span class="n">M</span> Week 2 mini project</a>
+    </div>
+    <div class="side-group">
+      <p class="side-title">Course</p>
+      <a class="side-link" href="setup.html"><span class="n">S</span> Lab setup</a>
+      <a class="side-link" href="week-1.html"><span class="n">1</span> Week 1: Foundations</a>
+      <a class="side-link" href="week-3.html"><span class="n">3</span> Week 3: Advanced SQL</a>
+      <a class="side-link" href="week-4.html"><span class="n">4</span> Week 4: Pipelines</a>
+      <a class="side-link" href="projects.html"><span class="n">P</span> Projects</a>
+      <a class="side-link" href="capstone.html"><span class="n">C</span> Capstone</a>
+    </div>
+  </aside>
+
+  <main id="main" class="content">
+    <div class="page-head" id="overview">
+      <p class="eyebrow">Week 2 of 4 · modeling</p>
+      <h1>Modeling and production SQL</h1>
+      <p class="lede">
+        Week 1 gave you answers from raw exports. This week gives you a pipeline: typed staging tables,
+        one row per study after deduplication, a star schema with surrogate keys, an incremental load
+        that can run twice without damage, and ten tests that shout when the data is wrong.
+      </p>
+      <div class="meta-chips">
+        <span class="chip"><strong>5</strong> lab days</span>
+        <span class="chip"><strong>15</strong> exercises</span>
+        <span class="chip"><strong>15</strong> problems</span>
+        <span class="chip"><strong>1</strong> mini project</span>
+        <span class="chip">Engine: <strong>DuckDB</strong></span>
+      </div>
+      <p class="small muted" style="margin-top:16px;">
+        Start from a built lab: run <a href="setup.html">the setup</a> once, then build the database with
+        <code>sql/01_create_schema.sql</code> and <code>sql/02_load_raw.sql</code>. Every query below runs
+        against <code>mri_ops.duckdb</code>.
+      </p>
+      <button class="btn btn--ghost sidebar-toggle" type="button" aria-expanded="false" style="margin-top:10px;">Show week menu</button>
+    </div>
+
+    <div class="callout callout--tip">
+      <span class="callout-title">How to use this week</span>
+      <p>Write every query in a file before you run it. By Friday those files become one build script in
+      <code>week-02-warehouse/</code>. Practise the habit now: a query you cannot re-run is not an asset.</p>
+    </div>
+
+    <h2>The four layers you are building</h2>
+    <p>
+      Every production warehouse separates landed data from trusted data. The separation is not bureaucracy.
+      It is what lets you rebuild a trustworthy table from the original feed at any time, and prove that you did.
+    </p>
+    <div class="diagram">raw        landed files, exactly as the systems sent them
+             (11,160 exam rows, duplicates included)
+  |
+  v
+staging    cleaned, typed, one row per source row
+             (same 11,160 rows, now with real types)
+  |
+  v
+wh         star schema: dimensions + fact, one row per study
+             (11,000 rows, 160 duplicates removed)
+  |
+  v
+marts      wide tables built for one question each
+             (Week 3 builds these)</div>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Layer</th><th>Grain</th><th>Rows after this week</th><th>Rule</th></tr></thead>
+        <tbody>
+          <tr><td><code>raw</code></td><td>one row per feed row</td><td>11,160 exams</td><td>Never edit it. It is the evidence.</td></tr>
+          <tr><td><code>staging</code></td><td>one row per feed row</td><td>11,160 exams, 11,000 deduplicated</td><td>Types and trimming only. No business logic.</td></tr>
+          <tr><td><code>wh</code></td><td>one row per study</td><td>11,000 fact rows</td><td>Conformed dimensions, surrogate keys.</td></tr>
+          <tr><td><code>marts</code></td><td>one row per question</td><td>Week 3</td><td>Readable by a manager. Rebuildable from <code>wh</code>.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout callout--mri">
+      <span class="callout-title">MRI connection: you already trust layers</span>
+      <p>A radiologist does not read the raw detector signal. The scanner reconstructs it, the PACS stores it,
+      and the workstation shows an image with a quality check. Your warehouse is the same idea:
+      raw feed, reconstructed staging, trusted warehouse, readable mart. Each layer has one job.</p>
+    </div>
+
+    <!-- ============================================================ DAY 1 -->
+    <section class="day" id="day-1">
+      <div class="day-head">
+        <span class="day-badge">Day 1</span>
+        <span class="badge">Types</span>
+        <span class="small muted">75 min</span>
+      </div>
+      <h2>Data types, casting and a schema you can trust</h2>
+      <p class="day-goal"><b>Goal:</b> give every column a real type, use <code>CAST</code> and <code>TRY_CAST</code> on purpose, and read a schema from <code>information_schema</code>.</p>
+
+      <h3>Why this matters in an MRI suite</h3>
+      <p>
+        You already know why units matter. A slice thickness of <code>3</code> and a slice thickness of
+        <code>3 mm</code> are not the same thing, and a TR of <code>"4.2 seconds"</code> stored as text cannot be
+        averaged or compared. Text looks harmless until you sort it: <code>'9'</code> sorts after <code>'11'</code>.
+        Types are how a database refuses to do that to you.
+      </p>
+
+      <h3>The six types you will use</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Type</th><th>Holds</th><th>MRI example</th><th>Why not text</th></tr></thead>
+          <tbody>
+            <tr><td><code>INTEGER</code></td><td>whole numbers</td><td>series count, exam id</td><td>Sorting and maths work</td></tr>
+            <tr><td><code>VARCHAR</code></td><td>text of any length</td><td>protocol name, status</td><td>Never compare it as a number</td></tr>
+            <tr><td><code>TIMESTAMP</code></td><td>date and time</td><td>scheduled_at, signed_at</td><td>Date maths needs a real timestamp</td></tr>
+            <tr><td><code>DATE</code></td><td>calendar day</td><td>install_date</td><td>No fake 00:00 times</td></tr>
+            <tr><td><code>DECIMAL(4,1)</code></td><td>exact decimal</td><td>contrast volume 12.4 ml</td><td>No floating point surprises</td></tr>
+            <tr><td><code>BOOLEAN</code></td><td>true or false</td><td>requires_contrast</td><td>One meaning, no 'Y', 'y', 'yes'</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Walkthrough 1.1 — read the real types</h3>
+      <p>Start with what the database believes about the feed.</p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>describe the exam feed</span></div>
+        <pre><code>DESCRIBE raw.exams;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>column_name</th><th>column_type</th></tr></thead>
+          <tbody>
+            <tr><td>exam_id</td><td>INTEGER</td></tr>
+            <tr><td>accession</td><td>VARCHAR</td></tr>
+            <tr><td>patient_id</td><td>INTEGER</td></tr>
+            <tr><td>scanner_id</td><td>INTEGER</td></tr>
+            <tr><td>protocol_id</td><td>INTEGER</td></tr>
+            <tr><td>scheduled_at</td><td>TIMESTAMP</td></tr>
+            <tr><td>started_at</td><td>TIMESTAMP</td></tr>
+            <tr><td>ended_at</td><td>TIMESTAMP</td></tr>
+            <tr><td>status</td><td>VARCHAR</td></tr>
+            <tr><td>ingested_at</td><td><strong>VARCHAR</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        One column is a trap: <code>ingested_at</code> is text. It looks like a timestamp, and it sorts
+        correctly only because every value happens to use the same format. The moment a feed sends
+        <code>'07/01/2026'</code>, string sorting breaks silently. You fix it in staging, once.
+      </p>
+
+      <h3>Walkthrough 1.2 — ask the catalog, not the developer</h3>
+      <p><code>information_schema</code> is a set of views that describes the database itself. Every engine has a version of it, so this habit transfers.</p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>find every text column in raw</span></div>
+        <pre><code>SELECT table_name, column_name, data_type
+FROM information_schema.columns
+WHERE table_schema = 'raw'
+  AND data_type = 'VARCHAR'
+ORDER BY table_name, ordinal_position;</code></pre>
+      </div>
+      <p>
+        That list is your casting work queue. Text that should be a date, text that should be a number,
+        text that should be a flag. In this lab the list includes <code>raw.exams.ingested_at</code> (should be a
+        timestamp), <code>raw.sites.scanner_count</code> (should be an integer) and
+        <code>raw.protocols.requires_contrast</code> (should be a boolean).
+      </p>
+
+      <h3>Walkthrough 1.3 — CAST and TRY_CAST are not the same tool</h3>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>two casts, two behaviours</span></div>
+        <pre><code>-- CAST fails loudly. That is a feature: a bad feed should stop the load.
+SELECT CAST('2025-02-28 08:00:00' AS TIMESTAMP) AS good_value;
+
+-- TRY_CAST returns null instead of failing.
+SELECT TRY_CAST('2025-02-30 08:00:00' AS TIMESTAMP) AS bad_value;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>good_value</th><th>bad_value</th></tr></thead>
+          <tbody><tr><td>2025-02-28 08:00:00</td><td>NULL</td></tr></tbody>
+        </table>
+      </div>
+      <p>
+        30 February does not exist. <code>CAST</code> stops the query, which is what you want at 02:00 when the
+        feed is wrong. <code>TRY_CAST</code> gives you a null, which is what you want when you are cleaning a
+        historic file and need to count the bad rows before deciding what to do with them.
+      </p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>the cast your staging view performs</span></div>
+        <pre><code>SELECT
+    exam_id,
+    ingested_at,
+    CAST(trim(ingested_at) AS TIMESTAMP) AS ingested_ts
+FROM raw.exams
+ORDER BY ingested_ts DESC
+LIMIT 3;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>exam_id</th><th>ingested_at</th><th>ingested_ts</th></tr></thead>
+          <tbody>
+            <tr><td>1400072</td><td>2026-07-01 03:00:00</td><td>2026-07-01 03:00:00</td></tr>
+            <tr><td>1400110</td><td>2026-07-01 03:00:00</td><td>2026-07-01 03:00:00</td></tr>
+            <tr><td>1400125</td><td>2026-07-01 03:00:00</td><td>2026-07-01 03:00:00</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout callout--warn">
+        <span class="callout-title">A cast is a promise. Check it held.</span>
+        <p>After any <code>TRY_CAST</code>, count the nulls it produced:
+        <code>SELECT count(*) FROM ... WHERE TRY_CAST(col AS TIMESTAMP) IS NULL</code>.
+        If that number is not zero, you did not clean the data. You hid the problem in a null, and
+        nulls flow silently into every total you build later.</p>
+      </div>
+
+      <h3>Where types live in a pipeline</h3>
+      <p>
+        The reference file <code>sql/01_create_schema.sql</code> declares each raw column with an explicit type,
+        even when the CSV could be auto-detected. Explicit DDL is slower to write and much faster to debug.
+        The staging view <code>sql/10_build_staging.sql</code> is where the corrections happen:
+      </p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>excerpt from sql/10_build_staging.sql</span></div>
+        <pre><code>CREATE OR REPLACE VIEW staging.stg_exams AS
+SELECT
+    exam_id,
+    trim(accession)                                  AS accession,
+    patient_id,
+    scanner_id,
+    protocol_id,
+    site_id,
+    scheduled_at,
+    lower(trim(status))                              AS status,
+    CAST(trim(ingested_at) AS TIMESTAMP)             AS ingested_at,
+    date_diff('minute', scheduled_at, started_at)    AS wait_minutes,
+    date_diff('minute', started_at, ended_at)        AS scan_minutes
+FROM raw.exams;</code></pre>
+      </div>
+      <div class="callout callout--mri">
+        <span class="callout-title">MRI connection: types are your patient-safety checks</span>
+        <p>Before contrast, you confirm the patient, the agent and the dose. Types are the same check for data:
+        a column that says it holds a timestamp is a promise that date maths will be correct. Break the promise
+        once and every downstream report is suspect.</p>
+      </div>
+
+      <h3>Exercises</h3>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 1.1</span><h4>Audit the protocol table</h4></div>
+        <p>List every column in <code>raw.protocols</code> with its type. Which column holds a flag that should be a boolean?</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT column_name, data_type
+FROM information_schema.columns
+WHERE table_schema = 'raw'
+  AND table_name = 'protocols'
+ORDER BY ordinal_position;</code></pre></div>
+          <p class="small"><code>requires_contrast</code> is VARCHAR and holds <code>'Y'</code> or <code>'N'</code>. Ten of the 29 protocols are <code>'Y'</code>. A boolean makes the meaning impossible to mistype.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 1.2</span><h4>Cast the site table</h4></div>
+        <p>The column <code>raw.sites.scanner_count</code> is text. Return site name and the count as a real integer, highest first.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT
+    site_name,
+    CAST(scanner_count AS INTEGER) AS scanners
+FROM raw.sites
+ORDER BY scanners DESC;</code></pre></div>
+          <p class="small">3 rows: Northgate 3, Riverbend 2, Cascade 2. Without the cast, <code>ORDER BY scanner_count DESC</code> is a text sort and will mislead you as soon as a site has 10 scanners.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 1.3</span><h4>Prove the ingest column is clean</h4></div>
+        <p>Count the rows where <code>TRY_CAST(ingested_at AS TIMESTAMP)</code> is null. The answer you want is zero.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT count(*) AS bad_ingest_rows
+FROM raw.exams
+WHERE TRY_CAST(ingested_at AS TIMESTAMP) IS NULL;</code></pre></div>
+          <p class="small">Result: <strong>0</strong>. All 11,160 rows cast cleanly. Run this check before you promote a cast into staging, and keep it as a test in Day 5.</p>
+        </details>
+      </div>
+
+      <h3>Problems</h3>
+      <p class="small muted">Practice set: <a href="problems.html#week-2">Week 2 SQL tasks</a>: 4 easy, 4 medium, 2 hard. Write each query, then check the hint or the solution.</p>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 1.1</span><h4>Turn the flag into a boolean</h4><span class="small muted">easy</span></div>
+        <p>Return protocol name and a real boolean <code>needs_contrast</code>, then count how many protocols are true and how many are false.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT
+    protocol_name,
+    CASE WHEN upper(trim(requires_contrast)) = 'Y' THEN TRUE ELSE FALSE END AS needs_contrast
+FROM raw.protocols
+ORDER BY needs_contrast DESC, protocol_name;
+
+SELECT
+    CASE WHEN upper(trim(requires_contrast)) = 'Y' THEN TRUE ELSE FALSE END AS needs_contrast,
+    count(*) AS protocols
+FROM raw.protocols
+GROUP BY 1;</code></pre></div>
+          <p class="small">10 true, 19 false. <code>upper(trim(...))</code> makes <code>'y'</code>, <code>' Y '</code> and <code>'Y'</code> mean the same thing. Real feeds contain all three.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 1.2</span><h4>Type the contrast log</h4><span class="small muted">medium</span></div>
+        <p>In <code>raw.contrast_injections</code>, check the types of <code>volume_ml</code> and <code>flow_rate_ml_s</code>. Then return the injection count and the average volume, rounded to one decimal.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT column_name, data_type
+FROM information_schema.columns
+WHERE table_schema = 'raw'
+  AND table_name = 'contrast_injections'
+ORDER BY ordinal_position;
+
+SELECT
+    count(*)                        AS injections,
+    round(avg(volume_ml), 1)        AS avg_volume_ml,
+    round(avg(flow_rate_ml_s), 2)   AS avg_flow_rate
+FROM raw.contrast_injections;</code></pre></div>
+          <p class="small">4,412 injections, about 12.0 ml each. Both columns arrive as <code>DECIMAL</code>, which is the right type: exact decimal, no floating point drift in a dose report.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 1.3</span><h4>A typed staging view</h4><span class="small muted">medium</span></div>
+        <p>Create <code>staging.stg_protocol_clean</code> with a boolean <code>requires_contrast</code> and an integer <code>acquisition_min</code>. Then prove it works with a count by body part.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>CREATE OR REPLACE VIEW staging.stg_protocol_clean AS
+SELECT
+    protocol_id,
+    protocol_name,
+    body_part,
+    sequence_label,
+    CASE WHEN upper(trim(requires_contrast)) = 'Y' THEN TRUE ELSE FALSE END AS requires_contrast,
+    CAST(acquisition_min AS INTEGER) AS acquisition_min
+FROM raw.protocols;
+
+SELECT body_part, count(*) AS protocols
+FROM staging.stg_protocol_clean
+GROUP BY body_part
+ORDER BY protocols DESC;</code></pre></div>
+          <p class="small">A view stores no data. It stores the promise. Every query that reads it gets the same cleaning rules, which is why staging is a layer and not a habit.</p>
+        </details>
+      </div>
+
+      <h3>Checkpoint</h3>
+      <ul class="checklist">
+        <li><input type="checkbox" data-task-id="w2d1-1" id="w2d1-1"><label for="w2d1-1">I can name the six types used in this course and one column for each.</label></li>
+        <li><input type="checkbox" data-task-id="w2d1-2" id="w2d1-2"><label for="w2d1-2">I can explain when <code>CAST</code> should fail and when <code>TRY_CAST</code> is the right tool.</label></li>
+        <li><input type="checkbox" data-task-id="w2d1-3" id="w2d1-3"><label for="w2d1-3">I queried <code>information_schema.columns</code> and found the three messy raw columns.</label></li>
+        <li><input type="checkbox" data-task-id="w2d1-4" id="w2d1-4"><label for="w2d1-4">I counted the nulls my <code>TRY_CAST</code> produced.</label></li>
+      </ul>
+    </section>
+
+    <!-- ============================================================ DAY 2 -->
+    <section class="day" id="day-2">
+      <div class="day-head">
+        <span class="day-badge">Day 2</span>
+        <span class="badge">DML</span>
+        <span class="small muted">90 min</span>
+      </div>
+      <h2>DML, CTAS, views and deduplication</h2>
+      <p class="day-goal"><b>Goal:</b> create and change tables with confidence, then remove 160 duplicate studies without losing a real one.</p>
+
+      <h3>Why this matters in an MRI suite</h3>
+      <p>
+        Your RIS and your PACS bridge both write study records. When the interface retries after a network
+        blip, the same accession arrives twice with a new local id. Nothing errors. The exam is simply counted
+        twice, and every utilisation number for that day is wrong by one study. Deduplication is not a tidy-up.
+        It is the difference between a report and a guess.
+      </p>
+
+      <h3>DDL and DML in one table</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Command</th><th>Family</th><th>What it does</th><th>MRI use</th></tr></thead>
+          <tbody>
+            <tr><td><code>CREATE TABLE</code></td><td>DDL</td><td>defines a table and its types</td><td>the room note log</td></tr>
+            <tr><td><code>ALTER TABLE</code></td><td>DDL</td><td>adds or drops a column</td><td>add a coil field later</td></tr>
+            <tr><td><code>INSERT</code></td><td>DML</td><td>adds rows</td><td>a new room note</td></tr>
+            <tr><td><code>UPDATE</code></td><td>DML</td><td>changes values in rows</td><td>mark the note resolved</td></tr>
+            <tr><td><code>DELETE</code></td><td>DML</td><td>removes rows</td><td>delete a wrong entry</td></tr>
+            <tr><td><code>TRUNCATE</code></td><td>DML</td><td>removes every row, keeps the table</td><td>empty a rebuild staging table</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Walkthrough 2.1 — build a small table and change it</h3>
+      <p>Use a <code>scratch</code> schema so your practice never touches the pipeline tables.</p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>create, insert, update</span></div>
+        <pre><code>CREATE SCHEMA IF NOT EXISTS scratch;
+
+CREATE OR REPLACE TABLE scratch.room_note (
+    note_id    INTEGER PRIMARY KEY,
+    scanner_id INTEGER NOT NULL,
+    note       VARCHAR,
+    created_at TIMESTAMP DEFAULT current_timestamp
+);
+
+INSERT INTO scratch.room_note (note_id, scanner_id, note) VALUES
+    (1, 101, 'Coil 3 receive fault, swapped'),
+    (2, 104, 'Coolant top-up scheduled'),
+    (3, 107, 'Patient table sticking');
+
+UPDATE scratch.room_note
+SET note = 'Coolant topped up'
+WHERE note_id = 2;
+
+SELECT * FROM scratch.room_note ORDER BY note_id;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>note_id</th><th>scanner_id</th><th>note</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>101</td><td>Coil 3 receive fault, swapped</td></tr>
+            <tr><td>2</td><td>104</td><td>Coolant topped up</td></tr>
+            <tr><td>3</td><td>107</td><td>Patient table sticking</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p><code>UPDATE</code> returned a count of 1: one row matched. If <code>WHERE</code> matched nothing, the count is 0 and nothing changed. Always read that number before you trust the statement.</p>
+
+      <h3>Walkthrough 2.2 — CTAS, view, temp table</h3>
+      <p>Three ways to save a query result, three different lifetimes.</p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>copy, wrap, or borrow</span></div>
+        <pre><code>-- 1. CTAS: a real table, filled by a query. 10,731 completed studies.
+CREATE OR REPLACE TABLE scratch.completed_exams AS
+SELECT
+    exam_id,
+    scanner_id,
+    body_part,
+    date_diff('minute', started_at, ended_at) AS scan_minutes
+FROM raw.exams
+WHERE status = 'completed';
+
+-- 2. VIEW: no stored rows, just a saved query.
+CREATE OR REPLACE VIEW scratch.v_scanner_load AS
+SELECT
+    scanner_id,
+    count(*)                    AS exams,
+    round(avg(scan_minutes), 1) AS avg_minutes
+FROM scratch.completed_exams
+GROUP BY scanner_id;
+
+-- 3. TEMP table: exists only in this session.
+CREATE OR REPLACE TEMP TABLE todays_rooms AS
+SELECT scanner_id, model
+FROM raw.scanners
+WHERE field_strength_t = 3.0;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>scanner_id</th><th>exams</th><th>avg_minutes</th></tr></thead>
+          <tbody>
+            <tr><td>101</td><td>2,039</td><td>51.4</td></tr>
+            <tr><td>102</td><td>1,813</td><td>50.8</td></tr>
+            <tr><td>105</td><td>1,645</td><td>51.6</td></tr>
+            <tr><td>106</td><td>1,266</td><td>55.1</td></tr>
+            <tr><td>104</td><td>1,260</td><td>55.1</td></tr>
+            <tr><td>103</td><td>1,003</td><td>54.9</td></tr>
+            <tr><td>107</td><td>898</td><td>54.0</td></tr>
+            <tr><td>108</td><td>767</td><td>52.1</td></tr>
+            <tr><td>NULL</td><td>40</td><td>53.2</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout callout--warn">
+        <span class="callout-title">CTAS copies the result, not the definition</span>
+        <p>A view always reflects today's raw data. A CTAS table is a photograph: it stays frozen until you
+        rebuild it. In a pipeline, CTAS tables need a rebuild step in the run order. A view needs nothing,
+        but it re-reads the source every time and can be slow. Week 4 covers how to choose.</p>
+      </div>
+
+      <h3>Walkthrough 2.3 — the deduplication pattern</h3>
+      <p>
+        Count first. The raw feed has 11,160 rows but only 11,000 accessions, so 160 rows are duplicates.
+        A study is one accession, so the study count is 11,000.
+      </p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>measure before you delete</span></div>
+        <pre><code>SELECT
+    count(*)                              AS raw_rows,
+    count(DISTINCT accession)             AS real_studies,
+    count(*) - count(DISTINCT accession)  AS duplicate_rows
+FROM raw.exams;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>raw_rows</th><th>real_studies</th><th>duplicate_rows</th></tr></thead>
+          <tbody><tr><td>11,160</td><td>11,000</td><td>160</td></tr></tbody>
+        </table>
+      </div>
+      <p>Here is one duplicated study. Two feeds wrote it 18 months apart, with a different local id and a different priority:</p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>one accession, two rows</span></div>
+        <pre><code>SELECT exam_id, accession, scanner_id, priority, ingested_at
+FROM raw.exams
+WHERE accession IN ('ACC60500072', 'ACC60500110')
+ORDER BY accession, exam_id;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>exam_id</th><th>accession</th><th>scanner_id</th><th>priority</th><th>ingested_at</th></tr></thead>
+          <tbody>
+            <tr><td>500072</td><td>ACC60500072</td><td>101</td><td>Urgent</td><td>2025-01-02 02:00:00</td></tr>
+            <tr><td>1400072</td><td>ACC60500072</td><td>101</td><td>Routine</td><td>2026-07-01 03:00:00</td></tr>
+            <tr><td>500110</td><td>ACC60500110</td><td>106</td><td>Routine</td><td>2025-01-02 02:00:00</td></tr>
+            <tr><td>1400110</td><td>ACC60500110</td><td>106</td><td>Routine</td><td>2026-07-01 03:00:00</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <code>SELECT DISTINCT</code> cannot fix this, because the rows differ in <code>exam_id</code> and
+        <code>priority</code>. You need a rule, and the rule is a business decision: keep the row that arrived last.
+        That is <code>ROW_NUMBER()</code> with a partition on the business key.
+      </p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>keep the newest ingest per accession</span></div>
+        <pre><code>WITH ranked AS (
+    SELECT
+        e.*,
+        row_number() OVER (
+            PARTITION BY accession
+            ORDER BY ingested_at DESC, exam_id DESC
+        ) AS rn
+    FROM staging.stg_exams e
+)
+SELECT count(*) AS rows_kept
+FROM ranked
+WHERE rn = 1;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>rows_kept</th></tr></thead>
+          <tbody><tr><td>11,000</td></tr></tbody>
+        </table>
+      </div>
+      <p>
+        Read the <code>OVER</code> clause as a sorting rule per group: partition the rows by accession,
+        sort each group newest first, number them, keep number 1. The second sort key
+        <code>exam_id DESC</code> is a tie-breaker, so two rows with the same ingest time still produce a
+        stable winner. Without it, the result can differ between runs.
+      </p>
+      <div class="callout callout--mri">
+        <span class="callout-title">MRI connection: one study, one accession</span>
+        <p>In DICOM and in the RIS, the accession number is the identifier the department uses to talk about
+        a study. Your warehouse should treat it as the business key. The local <code>exam_id</code> is a
+        database detail, and different systems assign it differently, which is exactly how this duplicate
+        happened.</p>
+      </div>
+
+      <h3>Exercises</h3>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 2.1</span><h4>Write and change a note</h4></div>
+        <p>Insert a note for scanner 103, update it to say resolved, then delete the note with id 3. Show the final table.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>INSERT INTO scratch.room_note (note_id, scanner_id, note)
+VALUES (4, 103, 'Gradient calibration overdue');
+
+UPDATE scratch.room_note
+SET note = 'Gradient calibration completed'
+WHERE note_id = 4;
+
+DELETE FROM scratch.room_note WHERE note_id = 3;
+
+SELECT * FROM scratch.room_note ORDER BY note_id;</code></pre></div>
+          <p class="small">Three rows stay: 1, 2 and 4. Note that the primary key refuses a duplicate <code>note_id</code>. That constraint is the cheapest data quality test you will ever write.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 2.2</span><h4>A CTAS of 3T studies</h4></div>
+        <p>Build <code>scratch.exams_3t</code> from completed exams on 3.0T scanners. Return the row count.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>CREATE OR REPLACE TABLE scratch.exams_3t AS
+SELECT e.exam_id, e.scanner_id, e.body_part, sc.field_strength_t
+FROM raw.exams e
+JOIN raw.scanners sc USING (scanner_id)
+WHERE e.status = 'completed'
+  AND sc.field_strength_t = 3.0;
+
+SELECT count(*) AS exams_3t FROM scratch.exams_3t;</code></pre></div>
+          <p class="small">6,264 studies. An <code>INNER JOIN</code> is correct here: a study with no scanner cannot be proven to be 3T, so it must not enter the table.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 2.3</span><h4>Deduplicate the feed yourself</h4></div>
+        <p>Write the dedup query so it returns the 11,000 kept rows with their exam id and accession. Then count how many rows were dropped.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>WITH ranked AS (
+    SELECT
+        exam_id, accession, priority, ingested_at,
+        row_number() OVER (
+            PARTITION BY accession
+            ORDER BY ingested_at DESC, exam_id DESC
+        ) AS rn
+    FROM staging.stg_exams
+)
+SELECT exam_id, accession, priority
+FROM ranked
+WHERE rn = 1
+ORDER BY accession
+LIMIT 5;
+
+-- dropped rows
+WITH ranked AS (
+    SELECT accession,
+           row_number() OVER (PARTITION BY accession ORDER BY ingested_at DESC, exam_id DESC) AS rn
+    FROM staging.stg_exams
+)
+SELECT count(*) AS dropped
+FROM ranked
+WHERE rn &gt; 1;</code></pre></div>
+          <p class="small">Kept 11,000, dropped 160. The kept row for <code>ACC60500072</code> is 1400072, the 2026 ingest, so its priority is Routine. That priority change is a real data conflict, and last-write-wins is a policy you should write down.</p>
+        </details>
+      </div>
+
+      <h3>Problems</h3>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 2.1</span><h4>A view for long waits</h4><span class="small muted">easy</span></div>
+        <p>Create a view <code>scratch.v_long_waits</code> that returns exams whose wait was over 30 minutes, with exam id, scanner and wait minutes.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>CREATE OR REPLACE VIEW scratch.v_long_waits AS
+SELECT
+    exam_id,
+    scanner_id,
+    date_diff('minute', scheduled_at, started_at) AS wait_minutes
+FROM raw.exams
+WHERE started_at IS NOT NULL
+  AND date_diff('minute', scheduled_at, started_at) &gt; 30;
+
+SELECT count(*) AS long_waits FROM scratch.v_long_waits;</code></pre></div>
+          <p class="small">The <code>started_at IS NOT NULL</code> guard matters: cancelled and no-show exams have no start, and a null comparison would quietly exclude them anyway. Make the exclusion explicit so the next reader sees the decision.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 2.2</span><h4>Temp table of no-shows</h4><span class="small muted">medium</span></div>
+        <p>Build a temp table of no-show exams, then count them and their contrast share. Use the protocol table.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>CREATE OR REPLACE TEMP TABLE no_shows AS
+SELECT
+    e.exam_id,
+    e.body_part,
+    e.scanner_id,
+    p.requires_contrast
+FROM raw.exams e
+LEFT JOIN raw.protocols p USING (protocol_id)
+WHERE e.status = 'no-show';
+
+SELECT
+    count(*) AS no_shows,
+    sum(CASE WHEN requires_contrast = 'Y' THEN 1 ELSE 0 END) AS contrast_no_shows
+FROM no_shows;</code></pre></div>
+          <p class="small">108 no-shows in the raw feed. A contrast no-show is a wasted injection, so this is not a trivia question: it is the number that justifies a reminder call the day before.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 2.3</span><h4>Choose the winning row</h4><span class="small muted">hard</span></div>
+        <p>Return one row per accession but keep the row with the earliest scheduled time, not the latest ingest. Count the rows where the two rules disagree.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>WITH by_ingest AS (
+    SELECT exam_id, accession,
+           row_number() OVER (PARTITION BY accession ORDER BY ingested_at DESC, exam_id DESC) AS rn
+    FROM staging.stg_exams
+),
+by_schedule AS (
+    SELECT exam_id, accession,
+           row_number() OVER (PARTITION BY accession ORDER BY scheduled_at ASC, exam_id ASC) AS rn
+    FROM staging.stg_exams
+)
+SELECT count(*) AS rules_disagree
+FROM by_ingest i
+JOIN by_schedule s ON s.accession = i.accession AND s.rn = 1
+WHERE i.rn = 1
+  AND i.exam_id &lt;&gt; s.exam_id;</code></pre></div>
+          <p class="small">The count is small but not zero. That is the point: the deduplication rule is a policy choice, and two reasonable policies give different answers. Write the rule in your README so the next person does not silently change it.</p>
+        </details>
+      </div>
+
+      <h3>Checkpoint</h3>
+      <ul class="checklist">
+        <li><input type="checkbox" data-task-id="w2d2-1" id="w2d2-1"><label for="w2d2-1">I can say what <code>CTAS</code>, a view and a temp table each keep, and for how long.</label></li>
+        <li><input type="checkbox" data-task-id="w2d2-2" id="w2d2-2"><label for="w2d2-2">I can explain why <code>DISTINCT</code> does not fix this duplicate.</label></li>
+        <li><input type="checkbox" data-task-id="w2d2-3" id="w2d2-3"><label for="w2d2-3">I wrote the <code>ROW_NUMBER()</code> dedup from memory and got 11,000 rows.</label></li>
+        <li><input type="checkbox" data-task-id="w2d2-4" id="w2d2-4"><label for="w2d2-4">I wrote down which duplicate rule I chose and why.</label></li>
+      </ul>
+    </section>
+
+    <!-- ============================================================ DAY 3 -->
+    <section class="day" id="day-3">
+      <div class="day-head">
+        <span class="day-badge">Day 3</span>
+        <span class="badge">Star schema</span>
+        <span class="small muted">90 min</span>
+      </div>
+      <h2>Star schema: grain, dimensions, surrogate keys</h2>
+      <p class="day-goal"><b>Goal:</b> state one grain in one sentence, build conformed dimensions, and load a fact table that can never double-count a study.</p>
+
+      <h3>Why this matters in an MRI suite</h3>
+      <p>
+        A scanner room has a model, a field strength, a software version and a site. A study has a start time,
+        a scan duration and a priority. Mixing those two kinds of information in one wide export is how you end up
+        with two different spellings of "MAGNETOM Vida" and three different values for 1.5T. A star schema keeps
+        the description of the room in one place and the events of the day in another.
+      </p>
+
+      <h3>Say the grain out loud</h3>
+      <p>
+        The grain is what one row means. Write it down before you write any DDL.
+      </p>
+      <div class="callout callout--tip">
+        <span class="callout-title">This project's grain statement</span>
+        <p><strong>One row in <code>wh.fact_exam</code> is one MRI study, identified by one accession, scheduled on one scanner for one patient.</strong>
+        Nothing in the fact table may break that sentence: not a series join, not a report join, not a contrast injection join.
+        Each of those is one-to-many from the study, so each becomes a measure or a single dimension key, never extra rows.</p>
+      </div>
+
+      <h3>The two table families</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Family</th><th>Holds</th><th>Rows in this lab</th><th>MRI example</th></tr></thead>
+          <tbody>
+            <tr><td>Dimension</td><td>who, what, where, when</td><td><code>dim_patient</code> 2,600</td><td>the patient</td></tr>
+            <tr><td>Dimension</td><td>descriptions you filter and group by</td><td><code>dim_scanner</code> 8</td><td>the room</td></tr>
+            <tr><td>Dimension</td><td>slowly changing reference data</td><td><code>dim_protocol</code> 29</td><td>the protocol</td></tr>
+            <tr><td>Dimension</td><td>a pre-built calendar</td><td><code>dim_date</code> 1,096</td><td>weekdays, weekends, months</td></tr>
+            <tr><td>Fact</td><td>one row per event, with keys and measures</td><td><code>fact_exam</code> 11,000</td><td>the study</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Walkthrough 3.1 — a dimension with a surrogate key</h3>
+      <p>
+        The natural key is <code>scanner_id</code>, assigned by the asset register. The surrogate key is a small
+        integer you generate. Reports and joins use the surrogate key, so a source system can renumber its ids
+        without breaking history.
+      </p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>build a scanner dimension</span></div>
+        <pre><code>CREATE OR REPLACE TABLE scratch.dim_scanner AS
+SELECT
+    row_number() OVER (ORDER BY scanner_id) AS scanner_key,
+    scanner_id,
+    manufacturer,
+    model,
+    field_strength_t,
+    install_date
+FROM raw.scanners;
+
+SELECT * FROM scratch.dim_scanner ORDER BY scanner_key;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>scanner_key</th><th>scanner_id</th><th>manufacturer</th><th>model</th><th>field_strength_t</th><th>install_date</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>101</td><td>Siemens</td><td>MAGNETOM Vida</td><td>3.0</td><td>2021-03-14</td></tr>
+            <tr><td>2</td><td>102</td><td>GE</td><td>SIGNA Premier</td><td>3.0</td><td>2019-08-02</td></tr>
+            <tr><td>3</td><td>103</td><td>Siemens</td><td>MAGNETOM Altea</td><td>1.5</td><td>2016-05-27</td></tr>
+            <tr><td>4</td><td>104</td><td>Philips</td><td>Ingenia Ambition</td><td>1.5</td><td>2020-11-09</td></tr>
+            <tr><td>5</td><td>105</td><td>GE</td><td>SIGNA Voyager</td><td>3.0</td><td>2022-06-18</td></tr>
+            <tr><td>6</td><td>106</td><td>Siemens</td><td>MAGNETOM Sola</td><td>1.5</td><td>2018-02-21</td></tr>
+            <tr><td>7</td><td>107</td><td>Canon</td><td>Vantage Elan</td><td>1.5</td><td>2017-09-30</td></tr>
+            <tr><td>8</td><td>108</td><td>Siemens</td><td>MAGNETOM Vida</td><td>3.0</td><td>2024-01-15</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Two rooms share the model name MAGNETOM Vida. With a surrogate key you can still tell them apart, and a report
+        labelled "MAGNETOM Vida" that sums two rooms is a query that chose to merge them. That is a decision, not an accident.
+      </p>
+
+      <h3>Walkthrough 3.2 — build the calendar once</h3>
+      <p>Dates cause more reporting bugs than any other dimension. Build them once, with every attribute a report needs.</p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>a date dimension from 2024 to 2026</span></div>
+        <pre><code>CREATE OR REPLACE TABLE scratch.dim_date AS
+SELECT
+    CAST(strftime(d, '%Y%m%d') AS INTEGER) AS date_key,
+    CAST(d AS DATE)                        AS full_date,
+    CAST(year(d) AS INTEGER)               AS year,
+    CAST(month(d) AS INTEGER)              AS month,
+    strftime(d, '%B')                      AS month_name,
+    strftime(d, '%Y-%m')                   AS year_month,
+    strftime(d, '%A')                      AS day_name,
+    CASE WHEN isodow(d) IN (6, 7) THEN TRUE ELSE FALSE END AS is_weekend
+FROM generate_series(DATE '2024-01-01', DATE '2026-12-31', INTERVAL 1 DAY) t(d);
+
+SELECT count(*) AS days FROM scratch.dim_date;
+
+SELECT * FROM scratch.dim_date WHERE full_date = DATE '2025-01-01';</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>days</th></tr></thead>
+          <tbody><tr><td>1,096</td></tr></tbody>
+        </table>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>date_key</th><th>full_date</th><th>year</th><th>month</th><th>month_name</th><th>year_month</th><th>day_name</th><th>is_weekend</th></tr></thead>
+          <tbody><tr><td>20250101</td><td>2025-01-01</td><td>2025</td><td>1</td><td>January</td><td>2025-01</td><td>Wednesday</td><td>false</td></tr></tbody>
+        </table>
+      </div>
+      <p>
+        The integer key <code>20250101</code> is readable and sorts correctly. <code>is_weekend</code> is what makes a
+        capacity calculation possible, because a scanner does not book appointments on a Sunday. Week 3 uses this table
+        for utilisation, so build it properly now.
+      </p>
+
+      <h3>Walkthrough 3.3 — load the fact at one grain</h3>
+      <p>
+        The reference build in <code>sql/20_build_warehouse.sql</code> uses explicit DDL for the fact table, not CTAS.
+        Two reasons: the primary key enables upserts on Day 4, and typed columns stop silent drift.
+      </p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>excerpt: fact table DDL</span></div>
+        <pre><code>CREATE OR REPLACE TABLE wh.fact_exam (
+    exam_id            INTEGER PRIMARY KEY,
+    accession          VARCHAR NOT NULL,
+    patient_key        INTEGER,
+    scanner_key        INTEGER,
+    protocol_key       INTEGER,
+    scheduled_date_key INTEGER,
+    status             VARCHAR,
+    priority           VARCHAR,
+    body_part          VARCHAR,
+    scheduled_at       TIMESTAMP,
+    started_at         TIMESTAMP,
+    ended_at           TIMESTAMP,
+    wait_minutes       INTEGER,
+    scan_minutes       INTEGER,
+    requires_contrast  BOOLEAN,
+    is_completed       INTEGER,
+    is_no_show         INTEGER,
+    is_cancelled       INTEGER,
+    tat_minutes        INTEGER,
+    report_status      VARCHAR
+);</code></pre>
+      </div>
+      <p>
+        Notice what is not there: no series count per row of series, no protocol name, no manufacturer.
+        Those live in dimensions. The fact holds keys, timestamps, and numbers you can add up.
+      </p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>sketch of the load, from deduplicated staging</span></div>
+        <pre><code>INSERT INTO wh.fact_exam
+SELECT
+    e.exam_id,
+    e.accession,
+    p.patient_key,
+    sc.scanner_key,
+    pr.protocol_key,
+    CAST(strftime(e.scheduled_at, '%Y%m%d') AS INTEGER) AS scheduled_date_key,
+    e.status,
+    e.priority,
+    e.body_part,
+    e.scheduled_at,
+    e.started_at,
+    e.ended_at,
+    e.wait_minutes,
+    e.scan_minutes,
+    pr.requires_contrast,
+    CASE WHEN e.status = 'completed' THEN 1 ELSE 0 END AS is_completed,
+    CASE WHEN e.status = 'no-show' THEN 1 ELSE 0 END  AS is_no_show,
+    CASE WHEN e.status = 'cancelled' THEN 1 ELSE 0 END AS is_cancelled,
+    r.tat_minutes,
+    r.report_status
+FROM staging.stg_exams_dedup e
+LEFT JOIN wh.dim_patient  p  ON p.patient_id  = e.patient_id
+LEFT JOIN wh.dim_scanner  sc ON sc.scanner_id = e.scanner_id
+LEFT JOIN wh.dim_protocol  pr ON pr.protocol_id = e.protocol_id
+LEFT JOIN staging.stg_reports r ON r.exam_id = e.exam_id;</code></pre>
+      </div>
+      <p>
+        That load sketch shows the keys and measures. The working loader in <code>sql/20_build_warehouse.sql</code>
+        inserts all 26 columns, including series and injection measures. Run the reference file, not the sketch:
+        a partial column list on a table this wide is how you get a column-count error at 02:00.
+      </p>
+      <p>Now prove the grain held. A fact table that respects its grain always passes this test:</p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>grain test</span></div>
+        <pre><code>SELECT
+    count(*)                    AS fact_rows,
+    count(DISTINCT accession)   AS distinct_accessions,
+    count(DISTINCT exam_id)     AS distinct_exams
+FROM wh.fact_exam;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>fact_rows</th><th>distinct_accessions</th><th>distinct_exams</th></tr></thead>
+          <tbody><tr><td>11,000</td><td>11,000</td><td>11,000</td></tr></tbody>
+        </table>
+      </div>
+      <p>Three numbers, and one story: 11,000 studies, each once.</p>
+      <div class="callout callout--danger">
+        <span class="callout-title">The fan-out that breaks the grain</span>
+        <p>Join the fact to <code>raw.series</code> and you get 68,055 rows over 10,425 studies. Every number you
+        total after that join is inflated. If you need series counts in a report, aggregate them first:
+        <code>GROUP BY exam_id</code>, then join one row per exam. Better still, store
+        <code>series_count</code> as a measure on the fact row, which is what the reference build does.</p>
+      </div>
+      <div class="callout callout--mri">
+        <span class="callout-title">MRI connection: the room card and the study list</span>
+        <p>A room card lists the scanner, its field strength and its software version. That card does not change
+        when a patient is scanned. The study list changes every 20 minutes. The dimension is the room card.
+        The fact is the list. Trying to keep both in one table is how reports grow two different room names.</p>
+      </div>
+
+      <h3>Exercises</h3>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 3.1</span><h4>Build the patient dimension</h4></div>
+        <p>Build <code>scratch.dim_patient</code> with a surrogate key, age band and insurance, then count patients per age band.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>CREATE OR REPLACE TABLE scratch.dim_patient AS
+SELECT
+    row_number() OVER (ORDER BY patient_id) AS patient_key,
+    patient_id,
+    sex,
+    insurance,
+    age_at_extract,
+    CASE
+        WHEN age_at_extract &lt; 30 THEN '18-29'
+        WHEN age_at_extract &lt; 45 THEN '30-44'
+        WHEN age_at_extract &lt; 60 THEN '45-59'
+        WHEN age_at_extract &lt; 75 THEN '60-74'
+        ELSE '75+'
+    END AS age_band
+FROM staging.stg_patients;
+
+SELECT age_band, count(*) AS patients
+FROM scratch.dim_patient
+GROUP BY age_band
+ORDER BY age_band;</code></pre></div>
+          <p class="small">2,600 patients: 414 · 523 · 526 · 563 · 574 across the five bands. Insurance nulls were already replaced with <code>'Unknown'</code> in staging, so a report never shows a blank slice.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 3.2</span><h4>Join the fact to the calendar</h4></div>
+        <p>Return exams per month for 2026 by joining <code>wh.fact_exam</code> to <code>wh.dim_date</code>.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT d.year_month, count(*) AS exams
+FROM wh.fact_exam f
+JOIN wh.dim_date d ON d.date_key = f.scheduled_date_key
+WHERE d.year = 2026
+GROUP BY d.year_month
+ORDER BY d.year_month;</code></pre></div>
+          <p class="small">620 · 572 · 621 · 622 · 585 · 613. The join is on the integer key, not on a date cast, so it stays fast even on large tables.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 3.3</span><h4>Hunt orphan keys</h4></div>
+        <p>Prove that every fact row finds its patient and protocol dimension. Then count the fact rows with no scanner key, and explain why null is allowed there.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT
+    (SELECT count(*) FROM wh.fact_exam f
+       LEFT JOIN wh.dim_patient p ON p.patient_key = f.patient_key
+     WHERE f.patient_key IS NOT NULL AND p.patient_key IS NULL) AS orphan_patient,
+    (SELECT count(*) FROM wh.fact_exam f
+       LEFT JOIN wh.dim_protocol p ON p.protocol_key = f.protocol_key
+     WHERE f.protocol_key IS NOT NULL AND p.protocol_key IS NULL) AS orphan_protocol,
+    (SELECT count(*) FROM wh.fact_exam WHERE scanner_key IS NULL) AS null_scanner_key;</code></pre></div>
+          <p class="small">Orphans: 0 and 0. Null scanner keys: 39. A study with no room is a real operational event, so the null must survive into the warehouse. Dropping it would hide 39 exams that nobody could place.</p>
+        </details>
+      </div>
+
+      <h3>Problems</h3>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 3.1</span><h4>Why a surrogate key?</h4><span class="small muted">easy</span></div>
+        <p>Return the scanner dimension with both keys. Then explain, in two sentences, what happens to your reports if the asset register renumbers scanner 101 to 1101 next year.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT scanner_key, scanner_id, model
+FROM wh.dim_scanner
+ORDER BY scanner_key;</code></pre></div>
+          <p class="small">Reports join on <code>scanner_key</code>, so a new natural id is a one-row change in the dimension. Every historical fact keeps pointing at the same <code>scanner_key</code> and the history stays intact. Without that layer, the renumbering splits one room into two rooms in every trend chart.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 3.2</span><h4>Boolean contrast at the fact level</h4><span class="small muted">medium</span></div>
+        <p>Count fact rows with and without contrast, using the boolean <code>requires_contrast</code>.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT requires_contrast, count(*) AS exams
+FROM wh.fact_exam
+GROUP BY requires_contrast
+ORDER BY requires_contrast;</code></pre></div>
+          <p class="small">4,599 with contrast, 6,401 without. A boolean gives exactly two groups and no null trap; the raw text flag would also allow <code>'y'</code>, <code>'yes'</code> and an empty string to appear as a third and fourth group.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 3.3</span><h4>Guard the grain with a test</h4><span class="small muted">medium</span></div>
+        <p>Write a query that would catch a fan-out in <code>wh.fact_exam</code>: it must return rows only when one accession appears twice.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT accession, count(*) AS rows_for_accession
+FROM wh.fact_exam
+GROUP BY accession
+HAVING count(*) &gt; 1;</code></pre></div>
+          <p class="small">Zero rows today. This is the first of the ten tests on Day 5, and the one that protects every number above it. If someone joins series into the fact load, this query finds the damage before a manager does.</p>
+        </details>
+      </div>
+
+      <h3>Checkpoint</h3>
+      <ul class="checklist">
+        <li><input type="checkbox" data-task-id="w2d3-1" id="w2d3-1"><label for="w2d3-1">I can state the grain of <code>fact_exam</code> in one sentence.</label></li>
+        <li><input type="checkbox" data-task-id="w2d3-2" id="w2d3-2"><label for="w2d3-2">I can explain the difference between a natural key and a surrogate key.</label></li>
+        <li><input type="checkbox" data-task-id="w2d3-3" id="w2d3-3"><label for="w2d3-3">My fact table passes the grain test: 11,000 rows, 11,000 accessions.</label></li>
+        <li><input type="checkbox" data-task-id="w2d3-4" id="w2d3-4"><label for="w2d3-4">I know why a series join breaks a study-level fact.</label></li>
+      </ul>
+    </section>
+
+    <!-- ============================================================ DAY 4 -->
+    <section class="day" id="day-4">
+      <div class="day-head">
+        <span class="day-badge">Day 4</span>
+        <span class="badge">Incremental</span>
+        <span class="small muted">90 min</span>
+      </div>
+      <h2>Incremental loads, upserts and SCD2</h2>
+      <p class="day-goal"><b>Goal:</b> load a new feed without duplicates, prove the load is idempotent, and keep protocol history when the reference data changes.</p>
+
+      <h3>Why this matters in an MRI suite</h3>
+      <p>
+        You do not rebuild 11,000 studies every night. You load the exams that arrived since the last run,
+        plus any that were corrected late. The risk is the same as a scanner protocol change: if you load the
+        same study twice, the schedule report gains a phantom appointment that nobody can find in the RIS.
+      </p>
+
+      <h3>Batch, incremental, and the watermark</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Pattern</th><th>What it does</th><th>When to use it</th><th>Risk</th></tr></thead>
+          <tbody>
+            <tr><td>Full refresh</td><td>delete and rebuild every row</td><td>small tables, dimensions</td><td>slow, needs a window with no readers</td></tr>
+            <tr><td>Incremental append</td><td>insert rows newer than a watermark</td><td>event feeds that never change</td><td>duplicates on retry</td></tr>
+            <tr><td>Incremental upsert</td><td>insert new, update changed</td><td>most production loads</td><td>needs a primary key and a rule</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>The watermark is the high-water mark of the last successful load. In this lab, the feed tells you when it was ingested:</p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>three ingest batches, one late feed</span></div>
+        <pre><code>SELECT ingested_at, count(*) AS rows
+FROM raw.exams
+GROUP BY ingested_at
+ORDER BY ingested_at;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>ingested_at</th><th>rows</th></tr></thead>
+          <tbody>
+            <tr><td>2025-01-02 02:00:00</td><td>3,528</td></tr>
+            <tr><td>2025-07-02 02:00:00</td><td>7,099</td></tr>
+            <tr><td>2026-07-01 03:00:00</td><td>160</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        That last batch of 160 rows is not new work. It is a second feed re-sending studies you already hold,
+        with new local exam ids. It is also where 160 of your duplicates come from. Never trust
+        <code>ingested_at</code> alone as proof that a row is new.
+      </p>
+
+      <h3>Walkthrough 4.1 — a small upsert you can watch</h3>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>insert or update in one statement</span></div>
+        <pre><code>CREATE SCHEMA IF NOT EXISTS scratch;
+
+CREATE OR REPLACE TABLE scratch.exam_status (
+    exam_id    INTEGER PRIMARY KEY,
+    status     VARCHAR NOT NULL,
+    updated_at TIMESTAMP
+);
+
+INSERT INTO scratch.exam_status (exam_id, status, updated_at) VALUES
+    (500001, 'scheduled', TIMESTAMP '2026-07-01 02:00:00'),
+    (500002, 'completed', TIMESTAMP '2026-07-01 02:00:00');
+
+INSERT INTO scratch.exam_status (exam_id, status, updated_at) VALUES
+    (500001, 'completed', TIMESTAMP '2026-07-02 02:00:00'),
+    (500003, 'no-show',   TIMESTAMP '2026-07-02 02:00:00')
+ON CONFLICT (exam_id) DO UPDATE SET
+    status     = excluded.status,
+    updated_at = excluded.updated_at;
+
+SELECT * FROM scratch.exam_status ORDER BY exam_id;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>exam_id</th><th>status</th><th>updated_at</th></tr></thead>
+          <tbody>
+            <tr><td>500001</td><td>completed</td><td>2026-07-02 02:00:00</td></tr>
+            <tr><td>500002</td><td>completed</td><td>2026-07-01 02:00:00</td></tr>
+            <tr><td>500003</td><td>no-show</td><td>2026-07-02 02:00:00</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        One row updated, one row inserted, no duplicates. <code>excluded</code> means "the value this statement
+        tried to insert". DuckDB and PostgreSQL both use <code>ON CONFLICT</code>. PostgreSQL 15 and later also
+        offer <code>MERGE INTO</code>, which other warehouse engines use as their standard upsert.
+      </p>
+
+      <h3>Walkthrough 4.2 — the real incremental feed</h3>
+      <p>
+        The late feed lives in <code>raw.exams_incremental</code>. Shape it, deduplicate it, drop accessions you
+        already hold, then upsert what is left. The reference file is <code>sql/50_incremental_load.sql</code>.
+      </p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>shape, dedup, then upsert</span></div>
+        <pre><code>CREATE OR REPLACE TEMP TABLE incoming_exams AS
+WITH shaped AS (
+    SELECT
+        e.exam_id,
+        e.accession,
+        sc.scanner_key,
+        pr.protocol_key,
+        e.status,
+        e.priority,
+        e.scheduled_at,
+        e.started_at,
+        e.ended_at,
+        date_diff('minute', e.scheduled_at, e.started_at) AS wait_minutes,
+        date_diff('minute', e.started_at, e.ended_at)     AS scan_minutes,
+        r.tat_minutes
+    FROM raw.exams_incremental e
+    LEFT JOIN wh.dim_scanner  sc ON sc.scanner_id  = e.scanner_id
+    LEFT JOIN wh.dim_protocol pr ON pr.protocol_id = e.protocol_id
+    LEFT JOIN staging.stg_reports r ON r.exam_id   = e.exam_id
+),
+ranked AS (
+    SELECT s.*, row_number() OVER (PARTITION BY accession ORDER BY exam_id DESC) AS rn
+    FROM shaped s
+)
+SELECT
+    exam_id, accession, scanner_key, protocol_key, status, priority,
+    scheduled_at, started_at, ended_at, wait_minutes, scan_minutes, tat_minutes
+FROM ranked x
+WHERE rn = 1
+  AND (EXISTS (SELECT 1 FROM wh.fact_exam f WHERE f.exam_id = x.exam_id)
+       OR NOT EXISTS (SELECT 1 FROM wh.fact_exam f WHERE f.accession = x.accession));
+
+-- How much work is this really?
+SELECT count(*) AS incoming_rows FROM incoming_exams;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>incoming_rows</th></tr></thead>
+          <tbody><tr><td>452</td></tr></tbody>
+        </table>
+      </div>
+      <p>
+        452 rows survive the filter. The feed has 465 rows: 452 match an exam id you already hold, and 13 carry a
+        new exam id for an accession you already hold. Nothing in it is a genuinely new study. The <code>EXISTS</code>
+        pair is the rule: keep an update to an <code>exam_id</code> I know, and keep a truly new accession.
+        Everything else is noise.
+      </p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>the upsert, then run it twice</span></div>
+        <pre><code>INSERT INTO wh.fact_exam (
+    exam_id, accession, scanner_key, protocol_key, status, priority,
+    scheduled_at, started_at, ended_at, wait_minutes, scan_minutes, tat_minutes
+)
+SELECT * FROM incoming_exams
+ON CONFLICT (exam_id) DO UPDATE SET
+    status        = excluded.status,
+    priority      = excluded.priority,
+    started_at    = excluded.started_at,
+    ended_at      = excluded.ended_at,
+    wait_minutes  = excluded.wait_minutes,
+    scan_minutes  = excluded.scan_minutes,
+    tat_minutes   = excluded.tat_minutes;
+
+SELECT count(*) AS fact_rows, count(DISTINCT accession) AS accessions
+FROM wh.fact_exam;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>run</th><th>fact_rows</th><th>accessions</th></tr></thead>
+          <tbody>
+            <tr><td>before any load</td><td>11,000</td><td>11,000</td></tr>
+            <tr><td>after run 1</td><td>11,000</td><td>11,000</td></tr>
+            <tr><td>after run 2</td><td>11,000</td><td>11,000</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Same count three times. That is idempotency: a load you can re-run safely after a failure.
+        If the second run had produced 11,452 rows, you would be re-inserting work the warehouse already had,
+        and you would find it three weeks later as a volume spike in a report.
+      </p>
+      <div class="callout callout--danger">
+        <span class="callout-title">Name your columns. Always.</span>
+        <p><code>INSERT INTO ... SELECT * FROM incoming</code> works until the temp table grows a helper column such
+        as the <code>rn</code> from <code>ROW_NUMBER()</code>. Then the insert fails with a column-count error at
+        02:00, or worse, silently shifts values into the wrong columns. List the columns once and the failure
+        mode disappears.</p>
+      </div>
+
+      <h3>Walkthrough 4.3 — SCD2: keep the old protocol settings</h3>
+      <p>
+        Reference data changes. In this lab the 2026 software release re-timed cardiac and body sequences by one
+        to two minutes. A report written in 2025 used the 2025 numbers, and it must keep using them.
+      </p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>two versions of one protocol</span></div>
+        <pre><code>SELECT protocol_id, protocol_name, acquisition_min, valid_from, valid_to, is_current
+FROM wh.dim_protocol_scd2
+WHERE protocol_id = 2001
+ORDER BY valid_from;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>protocol_id</th><th>protocol_name</th><th>acquisition_min</th><th>valid_from</th><th>valid_to</th><th>is_current</th></tr></thead>
+          <tbody>
+            <tr><td>2001</td><td>MRI Brain WO Contrast</td><td>18</td><td>2025-01-01</td><td>2026-01-01</td><td>false</td></tr>
+            <tr><td>2001</td><td>MRI Brain WO Contrast</td><td>19</td><td>2026-01-01</td><td>9999-12-31</td><td>true</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>58 rows, 29 protocols, 29 open versions</span></div>
+        <pre><code>SELECT
+    count(*)                                  AS versions,
+    count(DISTINCT protocol_id)               AS protocols,
+    sum(CASE WHEN is_current THEN 1 ELSE 0 END) AS open_versions
+FROM wh.dim_protocol_scd2;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>versions</th><th>protocols</th><th>open_versions</th></tr></thead>
+          <tbody><tr><td>58</td><td>29</td><td>29</td></tr></tbody>
+        </table>
+      </div>
+      <p>
+        Type 1 would overwrite the row and lose the 2025 setting. Type 2 adds a version and closes the old one
+        with <code>valid_to</code>. The join then uses the exam date:
+        <code>CAST(scheduled_at AS DATE) BETWEEN valid_from AND valid_to</code>. The reference update is in
+        <code>sql/51_scd2_update.sql</code>; running it adds nine versions, one per changed protocol.
+      </p>
+      <div class="callout callout--mri">
+        <span class="callout-title">MRI connection: the protocol library is living data</span>
+        <p>A protocol is not a constant. Coils change, software updates arrive, a radiologist adds a sequence.
+        If you overwrite protocol settings, every historical report silently re-interprets old exams with new
+        timings. SCD2 is how you keep a 2024 exam measuring what it actually took.</p>
+      </div>
+
+      <h3>Exercises</h3>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 4.1</span><h4>Find the watermark</h4></div>
+        <p>Return the newest ingest timestamp in <code>raw.exams</code>, and the number of rows in each batch.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT max(CAST(ingested_at AS TIMESTAMP)) AS watermark
+FROM raw.exams;
+
+SELECT ingested_at, count(*) AS rows
+FROM raw.exams
+GROUP BY ingested_at
+ORDER BY ingested_at;</code></pre></div>
+          <p class="small">Watermark: <strong>2026-07-01 03:00:00</strong>. Store it after every successful load. Next run, you read only rows above it, plus anything the source flagged as corrected.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 4.2</span><h4>Count the late arrivals</h4></div>
+        <p>Count exams whose ingest time is more than 3 days after their scheduled time, and find the worst lag in days.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT
+    count(*) AS late_rows,
+    max(date_diff('day', scheduled_at, CAST(ingested_at AS TIMESTAMP))) AS worst_lag_days
+FROM raw.exams
+WHERE CAST(ingested_at AS TIMESTAMP) &gt; scheduled_at + INTERVAL 3 DAY;</code></pre></div>
+          <p class="small">164 late rows, worst lag 544 days. A pure "newer than the watermark" filter would miss all of them. That is why the load also checks existence by business key.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 4.3</span><h4>An as-of join</h4></div>
+        <p>For one cardiac exam in 2025, return the protocol name and the acquisition minutes that were valid on the exam date.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT
+    f.exam_id,
+    f.scheduled_at,
+    d.protocol_name,
+    d.acquisition_min,
+    d.valid_from,
+    d.valid_to
+FROM wh.fact_exam f
+JOIN wh.dim_protocol p ON p.protocol_key = f.protocol_key
+JOIN wh.dim_protocol_scd2 d
+  ON d.protocol_id = p.protocol_id
+ AND CAST(f.scheduled_at AS DATE) BETWEEN d.valid_from AND d.valid_to
+WHERE p.body_part = 'Cardiac'
+  AND f.scheduled_at BETWEEN TIMESTAMP '2025-03-01 00:00:00' AND TIMESTAMP '2025-03-31 23:59:59'
+ORDER BY f.scheduled_at
+LIMIT 5;</code></pre></div>
+          <p class="small">The <code>BETWEEN</code> predicate on the version dates is the whole SCD2 pattern. Note that it is a range join, not an equality join, so it is slower and needs the version table to have no overlapping ranges.</p>
+        </details>
+      </div>
+
+      <h3>Problems</h3>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 4.1</span><h4>Prove idempotency</h4><span class="small muted">medium</span></div>
+        <p>Run your upsert twice and write the two counts. Then write the query that would catch a broken load before it reaches a report.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>-- run the upsert, then run it again, then compare
+SELECT count(*) AS fact_rows, count(DISTINCT accession) AS accessions
+FROM wh.fact_exam;
+
+SELECT accession, count(*) AS rows
+FROM wh.fact_exam
+GROUP BY accession
+HAVING count(*) &gt; 1;</code></pre></div>
+          <p class="small">Both runs must return 11,000 and 11,000, and the duplicate query must return zero rows. A test you can run after every load is worth more than a careful load you only run once.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 4.2</span><h4>SCD1 versus SCD2</h4><span class="small muted">medium</span></div>
+        <p>Write the statement that would update a protocol in place (SCD1). Then say what is lost, and which question becomes impossible to answer.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>UPDATE wh.dim_protocol
+SET acquisition_min = 25
+WHERE protocol_id = 2001;</code></pre></div>
+          <p class="small">You lose the old value, so "what did this protocol cost us in room time in 2025?" can no longer be answered truthfully. SCD1 is fine for a name correction; it is wrong for anything that changes over time.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 4.3</span><h4>Which rows do you accept?</h4><span class="small muted">hard</span></div>
+        <p>For the late feed, return three counts in one row: total feed rows, rows that update an existing exam, and rows that are genuinely new.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT
+    (SELECT count(*) FROM raw.exams_incremental) AS feed_rows,
+    (SELECT count(*) FROM raw.exams_incremental i
+      WHERE EXISTS (SELECT 1 FROM wh.fact_exam f WHERE f.exam_id = i.exam_id)) AS updates,
+    (SELECT count(*) FROM raw.exams_incremental i
+      WHERE NOT EXISTS (SELECT 1 FROM wh.fact_exam f WHERE f.exam_id = i.exam_id)
+        AND NOT EXISTS (SELECT 1 FROM wh.fact_exam f WHERE f.accession = i.accession)) AS genuinely_new;</code></pre></div>
+          <p class="small">465 feed rows: 452 match an exam id you already hold, 13 have a different id for an accession you already have, and 0 are genuinely new studies. Once you can read those three numbers, you understand the feed.</p>
+        </details>
+      </div>
+
+      <h3>Checkpoint</h3>
+      <ul class="checklist">
+        <li><input type="checkbox" data-task-id="w2d4-1" id="w2d4-1"><label for="w2d4-1">I can say what a watermark is and why it is not enough on its own.</label></li>
+        <li><input type="checkbox" data-task-id="w2d4-2" id="w2d4-2"><label for="w2d4-2">I ran an upsert twice and saw the same row count.</label></li>
+        <li><input type="checkbox" data-task-id="w2d4-3" id="w2d4-3"><label for="w2d4-3">I can explain <code>valid_from</code>, <code>valid_to</code> and <code>is_current</code> without notes.</label></li>
+        <li><input type="checkbox" data-task-id="w2d4-4" id="w2d4-4"><label for="w2d4-4">I name columns in every <code>INSERT</code>, never <code>SELECT *</code>.</label></li>
+      </ul>
+    </section>
+
+    <!-- ============================================================ DAY 5 -->
+    <section class="day" id="day-5">
+      <div class="day-head">
+        <span class="day-badge">Day 5</span>
+        <span class="badge">Tests</span>
+        <span class="small muted">75 min</span>
+      </div>
+      <h2>Data quality tests that fail loudly</h2>
+      <p class="day-goal"><b>Goal:</b> write tests that return the bad rows, read a pass and a fail, and stop a pipeline before a wrong number reaches a report.</p>
+
+      <h3>Why this matters in an MRI suite</h3>
+      <p>
+        Every morning someone scans the QA phantom and checks SNR and geometric accuracy before the first patient.
+        Nothing is wrong with the scanner until the phantom says so. Data tests are the phantom scan for your
+        warehouse: cheap, routine, and the reason you notice a broken interface before a manager does.
+      </p>
+
+      <h3>The one rule of a SQL test</h3>
+      <div class="callout callout--tip">
+        <span class="callout-title">A test returns the bad rows</span>
+        <p>Zero rows means pass. One or more rows means fail, and the rows themselves tell you what broke.
+        Do not write a test that returns <code>true</code> or <code>false</code>: when it fails you will have no idea
+        which study caused it.</p>
+      </div>
+
+      <h3>Walkthrough 5.1 — the ten tests</h3>
+      <p>These are the tests in <code>sql/40_tests.sql</code>. Run them in order and read the row counts.</p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>four of the ten tests</span></div>
+        <pre><code>-- 1) Uniqueness: one row per accession.
+SELECT accession, count(*) AS rows
+FROM wh.fact_exam
+GROUP BY accession
+HAVING count(*) &gt; 1;
+
+-- 2) Required keys are never null.
+SELECT count(*) AS rows_with_missing_keys
+FROM wh.fact_exam
+WHERE exam_id IS NULL
+   OR scheduled_date_key IS NULL
+   OR protocol_key IS NULL;
+
+-- 3) Referential integrity: no fact row without a patient.
+SELECT count(*) AS orphan_fact_rows
+FROM wh.fact_exam f
+LEFT JOIN wh.dim_patient p ON p.patient_key = f.patient_key
+WHERE f.patient_key IS NOT NULL AND p.patient_key IS NULL;
+
+-- 4) Range: a scan cannot be negative or longer than 4 hours.
+SELECT exam_id, scan_minutes
+FROM wh.fact_exam
+WHERE scan_minutes IS NOT NULL
+  AND (scan_minutes &lt; 0 OR scan_minutes &gt; 240);</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Test</th><th>Checks</th><th>Bad rows now</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>unique accession</td><td>the grain</td><td>0</td></tr>
+            <tr><td>2</td><td>required keys</td><td>nulls in keys</td><td>0</td></tr>
+            <tr><td>3</td><td>referential integrity</td><td>orphan fact rows</td><td>0</td></tr>
+            <tr><td>4</td><td>accepted values</td><td>status in the allowed list</td><td>0</td></tr>
+            <tr><td>5</td><td>duration range</td><td>0 to 240 minutes</td><td>0</td></tr>
+            <tr><td>6</td><td>timestamp order</td><td>start not long before scheduled</td><td>0</td></tr>
+            <tr><td>7</td><td>row reconciliation</td><td>staging count = warehouse count</td><td>0</td></tr>
+            <tr><td>8</td><td>freshness</td><td>newest exam is recent</td><td>0</td></tr>
+            <tr><td>9</td><td>duplicate events</td><td>same scanner, same start</td><td>0</td></tr>
+            <tr><td>10</td><td>completeness</td><td>completed study has a report</td><td><strong>153</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Nine tests pass and one fails. That failure is real: 153 completed studies have no signed report.
+        The test did its job. Your pipeline should now decide whether to stop, warn, or quarantine those rows.
+        A test that always passes is not a test. It is decoration.
+      </p>
+
+      <h3>Walkthrough 5.2 — one table of results</h3>
+      <p>A single query that reports every test and its verdict is easier to schedule and much easier to read at 02:00.</p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>a test runner</span></div>
+        <pre><code>WITH results AS (
+    SELECT 'unique_accession' AS test_name, count(*) AS bad_rows
+    FROM (SELECT accession FROM wh.fact_exam GROUP BY 1 HAVING count(*) &gt; 1)
+    UNION ALL
+    SELECT 'scan_minutes_range', count(*)
+    FROM wh.fact_exam
+    WHERE scan_minutes IS NOT NULL AND (scan_minutes &lt; 0 OR scan_minutes &gt; 240)
+    UNION ALL
+    SELECT 'orphan_patient', count(*)
+    FROM wh.fact_exam f
+    LEFT JOIN wh.dim_patient p ON p.patient_key = f.patient_key
+    WHERE f.patient_key IS NOT NULL AND p.patient_key IS NULL
+    UNION ALL
+    SELECT 'completed_with_report', count(*)
+    FROM wh.fact_exam
+    WHERE status = 'completed' AND tat_minutes IS NULL
+)
+SELECT
+    test_name,
+    bad_rows,
+    CASE WHEN bad_rows = 0 THEN 'pass' ELSE 'FAIL' END AS result
+FROM results
+ORDER BY result DESC, test_name;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>test_name</th><th>bad_rows</th><th>result</th></tr></thead>
+          <tbody>
+            <tr><td>completed_with_report</td><td>153</td><td>FAIL</td></tr>
+            <tr><td>orphan_patient</td><td>0</td><td>pass</td></tr>
+            <tr><td>scan_minutes_range</td><td>0</td><td>pass</td></tr>
+            <tr><td>unique_accession</td><td>0</td><td>pass</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Walkthrough 5.3 — make the run stop</h3>
+      <p>
+        A failing test must break the run, or nobody will read it. DuckDB has <code>error()</code>, which throws
+        with your message. PostgreSQL has <code>RAISE EXCEPTION</code> inside a procedure, and most orchestrators
+        stop on a non-zero exit code.
+      </p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>fail the load on a critical test</span></div>
+        <pre><code>SELECT CASE
+    WHEN count(*) &gt; 0
+    THEN error('data quality failed: completed studies without a report')
+    ELSE 'ok'
+END AS check_result
+FROM wh.fact_exam
+WHERE status = 'completed'
+  AND tat_minutes IS NULL;</code></pre>
+      </div>
+      <p class="small muted">
+        This query raises <code>Invalid Input Error: data quality failed: completed studies without a report</code>.
+        In a script, that non-zero exit stops the next step. From the command line, add <code>.bail on</code>
+        before the <code>.read</code> lines so the CLI stops at the first error instead of continuing.
+      </p>
+
+      <h3>Which tests are critical, and which only warn</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Test</th><th>Severity</th><th>Why</th></tr></thead>
+          <tbody>
+            <tr><td>duplicate accession</td><td>stop</td><td>every count downstream is wrong</td></tr>
+            <tr><td>null required keys</td><td>stop</td><td>joins will silently drop rows</td></tr>
+            <tr><td>missing report</td><td>warn</td><td>a real clinical delay, not a data error</td></tr>
+            <tr><td>stale warehouse</td><td>stop</td><td>reports would show last week as current</td></tr>
+            <tr><td>duplicate downtime event</td><td>warn</td><td>inflates downtime minutes, easy to spot</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout callout--warn">
+        <span class="callout-title">A test needs an owner</span>
+        <p>Record every run in a log table with the test name, the bad row count and the timestamp. A test that fails
+        silently for a month is worse than no test, because people learned to trust it.</p>
+      </div>
+
+      <h3>Exercises</h3>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 5.1</span><h4>Write a uniqueness test</h4></div>
+        <p>Return any accession that appears more than once in <code>wh.fact_exam</code>, with its row count.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT accession, count(*) AS rows
+FROM wh.fact_exam
+GROUP BY accession
+HAVING count(*) &gt; 1;</code></pre></div>
+          <p class="small">Zero rows: pass. This is the test to run first after any change to the load. If it fails, every metric below it is inflated by the duplicate count.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 5.2</span><h4>Write a range test</h4></div>
+        <p>Return exams with <code>scan_minutes</code> below 0 or above 240. Then count how many fact rows have a null scan time.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT exam_id, scan_minutes
+FROM wh.fact_exam
+WHERE scan_minutes IS NOT NULL
+  AND (scan_minutes &lt; 0 OR scan_minutes &gt; 240);
+
+SELECT count(*) AS null_scan_minutes
+FROM wh.fact_exam
+WHERE scan_minutes IS NULL;</code></pre></div>
+          <p class="small">Zero out-of-range rows. 422 rows have no scan minutes, mostly cancelled and no-show studies. A range test must not fail on nulls: null means "no scan happened", not "bad scan".</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 5.3</span><h4>Write a freshness test</h4></div>
+        <p>Return the newest exam date and how many days old it is against 2 July 2026. Then decide a threshold that should stop the pipeline.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT
+    max(scheduled_at) AS newest_exam,
+    date_diff('day', max(scheduled_at), DATE '2026-07-02') AS days_old
+FROM wh.fact_exam;</code></pre></div>
+          <p class="small">Newest exam 2026-06-30, 2 days old. With a 7-day threshold this passes. Use <code>now()</code> in production instead of a fixed date so the test never quietly expires.</p>
+        </details>
+      </div>
+
+      <h3>Problems</h3>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 5.1</span><h4>Reconcile the layers</h4><span class="small muted">easy</span></div>
+        <p>Return the staging deduplicated row count, the warehouse fact count, and the difference. Then explain what a difference of 160 would mean.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT
+    (SELECT count(*) FROM staging.stg_exams_dedup) AS staging_rows,
+    (SELECT count(*) FROM wh.fact_exam)            AS warehouse_rows,
+    (SELECT count(*) FROM staging.stg_exams_dedup)
+      - (SELECT count(*) FROM wh.fact_exam)        AS difference;</code></pre></div>
+          <p class="small">11,000, 11,000, 0. A difference of 160 would mean the load re-inserted the duplicate feed, and you would look at <code>raw.exams</code> and the dedup rule before touching anything else.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 5.2</span><h4>Accepted values only</h4><span class="small muted">medium</span></div>
+        <p>Write a test that returns any status outside <code>completed</code>, <code>cancelled</code> and <code>no-show</code>. Then list the statuses actually present.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT status, count(*) AS rows
+FROM wh.fact_exam
+WHERE status NOT IN ('completed', 'cancelled', 'no-show')
+GROUP BY status;
+
+SELECT status, count(*) AS rows
+FROM wh.fact_exam
+GROUP BY status
+ORDER BY rows DESC;</code></pre></div>
+          <p class="small">No bad rows. Present after deduplication: completed 10,578 · cancelled 314 · no-show 108. An accepted-values test catches the day a new status such as <code>'rescheduled'</code> appears without a code change.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 5.3</span><h4>Build the suite</h4><span class="small muted">hard</span></div>
+        <p>Write one query that runs five tests and returns <code>test_name</code>, <code>bad_rows</code> and <code>result</code>. Then write the shell command that stops the run when any test fails.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>WITH results AS (
+    SELECT 'unique_accession' AS test_name, count(*) AS bad_rows
+    FROM (SELECT accession FROM wh.fact_exam GROUP BY 1 HAVING count(*) &gt; 1)
+    UNION ALL
+    SELECT 'required_keys', count(*) FROM wh.fact_exam
+    WHERE exam_id IS NULL OR scheduled_date_key IS NULL OR protocol_key IS NULL
+    UNION ALL
+    SELECT 'accepted_status', count(*) FROM wh.fact_exam
+    WHERE status NOT IN ('completed', 'cancelled', 'no-show')
+    UNION ALL
+    SELECT 'scan_range', count(*) FROM wh.fact_exam
+    WHERE scan_minutes IS NOT NULL AND (scan_minutes &lt; 0 OR scan_minutes &gt; 240)
+    UNION ALL
+    SELECT 'row_reconciliation', abs(
+        (SELECT count(*) FROM staging.stg_exams_dedup) - (SELECT count(*) FROM wh.fact_exam))
+)
+SELECT test_name, bad_rows,
+       CASE WHEN bad_rows = 0 THEN 'pass' ELSE 'FAIL' END AS result
+FROM results
+ORDER BY result DESC, test_name;</code></pre></div>
+          <p class="small">Then fail the run from the shell when the suite has any FAIL row:</p>
+          <div class="code"><div class="code-head"><span class="lang">bash</span></div><pre><code>duckdb mri_ops.duckdb &lt;&lt;'SQL'
+.bail on
+.read sql/40_tests.sql
+SQL</code></pre></div>
+          <p class="small">The exit code is the contract between your SQL and your scheduler. <code>.bail on</code> makes the CLI stop at the first failing statement instead of carrying on. A pipeline that returns success after a failed test is a pipeline that lies to you.</p>
+        </details>
+      </div>
+
+      <h3>Checkpoint</h3>
+      <ul class="checklist">
+        <li><input type="checkbox" data-task-id="w2d5-1" id="w2d5-1"><label for="w2d5-1">I can explain why a test returns rows, not a boolean.</label></li>
+        <li><input type="checkbox" data-task-id="w2d5-2" id="w2d5-2"><label for="w2d5-2">I ran all ten tests and found the one real failure.</label></li>
+        <li><input type="checkbox" data-task-id="w2d5-3" id="w2d5-3"><label for="w2d5-3">I can sort tests into stop and warn.</label></li>
+        <li><input type="checkbox" data-task-id="w2d5-4" id="w2d5-4"><label for="w2d5-4">I made a test abort a query with <code>error()</code>.</label></li>
+      </ul>
+    </section>
+
+    <section class="day" id="project">
+      <div class="day-head">
+        <span class="day-badge">Project</span>
+        <span class="badge badge--violet">Solo</span>
+        <span class="small muted">3–4 hours</span>
+      </div>
+      <h2>Week 2 mini project: warehouse plus tests</h2>
+      <p class="day-goal"><b>Goal:</b> build the whole chain from raw feed to tested star schema in your own folder, with one script that rebuilds it from nothing.</p>
+
+      <p><strong>The brief.</strong> The imaging director has agreed to a small reporting warehouse, on one condition: it must be rebuildable from the raw exports, and it must be tested. Build it, then prove both.</p>
+
+      <h3>Deliverables</h3>
+      <ol class="steps">
+        <li><b>Folder <code>week-02-warehouse/</code></b><br>With <code>README.md</code>, a <code>build.sql</code> script, and at least five numbered SQL files.</li>
+        <li><b>Staging layer</b><br>Views that trim, lowercase and cast every messy column. Include the boolean contrast flag and the timestamp cast.</li>
+        <li><b>Deduplicated exams</b><br>The <code>ROW_NUMBER()</code> pattern with your rule written down in the README, and a row count of 11,000.</li>
+        <li><b>Star schema</b><br><code>dim_date</code>, <code>dim_patient</code>, <code>dim_scanner</code>, <code>dim_protocol</code> and <code>fact_exam</code> with explicit DDL and a primary key.</li>
+        <li><b>Six tests minimum</b><br>Uniqueness, required keys, referential integrity, accepted values, range and reconciliation. Each returns bad rows and prints pass or FAIL.</li>
+        <li><b>A rebuild proof</b><br>Drop your schemas, run <code>build.sql</code> once, and show the counts match the numbers in this page.</li>
+        <li><b>One finding</b><br>Three sentences about something the warehouse revealed, such as the 153 completed studies with no report.</li>
+      </ol>
+
+      <h3>Build script shape</h3>
+      <div class="code"><div class="code-head"><span class="lang">bash</span><span>build.sql run from the repo root</span></div><pre><code>duckdb mri_ops.duckdb &lt;&lt;'SQL'
+.bail on
+.read sql/01_create_schema.sql
+.read sql/02_load_raw.sql
+.read week-02-warehouse/01_staging.sql
+.read week-02-warehouse/02_dedup.sql
+.read week-02-warehouse/03_dimensions.sql
+.read week-02-warehouse/04_fact.sql
+.read week-02-warehouse/05_tests.sql
+SQL</code></pre></div>
+      <p class="small muted">Run order is part of the design. A dimension must exist before a fact that references it, and tests run last. Write that order in the README so the next person does not guess.</p>
+
+      <h3>Rubric (20 points)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Criterion</th><th>Points</th><th>What good looks like</th></tr></thead>
+          <tbody>
+            <tr><td>Correctness</td><td>6</td><td>11,000 fact rows, 11,000 accessions, dimensions at 2,600 / 8 / 29 / 1,096</td></tr>
+            <tr><td>Modeling</td><td>5</td><td>Grain stated, surrogate keys used, contrast as a boolean, no fan-out</td></tr>
+            <tr><td>Tests</td><td>4</td><td>Six or more, all returning bad rows, results summarised as pass or FAIL</td></tr>
+            <tr><td>Rebuild proof</td><td>3</td><td>One script, runs from empty, no manual steps</td></tr>
+            <tr><td>Communication</td><td>2</td><td>README explains the dedup rule, the grain and the test list in plain words</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Checkpoint</h3>
+      <ul class="checklist">
+        <li><input type="checkbox" data-task-id="w2p-1" id="w2p-1"><label for="w2p-1">My <code>week-02-warehouse/</code> folder holds a README and a build script.</label></li>
+        <li><input type="checkbox" data-task-id="w2p-2" id="w2p-2"><label for="w2p-2">I dropped my schemas, rebuilt from scratch, and got 11,000 fact rows.</label></li>
+        <li><input type="checkbox" data-task-id="w2p-3" id="w2p-3"><label for="w2p-3">Six tests run and report pass or FAIL in one result table.</label></li>
+        <li><input type="checkbox" data-task-id="w2p-4" id="w2p-4"><label for="w2p-4">The README states my dedup rule and the grain in one sentence each.</label></li>
+        <li><input type="checkbox" data-task-id="w2p-5" id="w2p-5"><label for="w2p-5">I committed the folder with a message that explains what changed.</label></li>
+      </ul>
+    </section>
+
+    <div class="callout callout--mri" style="margin-top:44px;">
+      <span class="callout-title">Next</span>
+      <p>Week 3 makes the warehouse earn its keep: window functions for ranking and moving averages,
+      gaps and islands for downtime, percentiles for turnaround, and marts that answer one question each.</p>
+      <p style="margin-bottom:0;"><a class="btn btn--primary" href="week-3.html">Open Week 3 →</a> <a class="btn" href="projects.html">See all projects</a></p>
+    </div>
+
+  </main>
+</div>
+
+<footer class="footer">
+  <div class="footer-inner">
+    <div>
+      <strong style="color:var(--text);">MRI Ops SQL Bootcamp</strong><br>
+      Synthetic dataset · no protected health information.
+    </div>
+    <nav aria-label="Footer">
+      <a href="index.html">Overview</a>
+      <a href="setup.html">Lab setup</a>
+      <a href="postgres.html">PostgreSQL</a>
+      <a href="week-1.html">Week 1</a>
+      <a href="week-3.html">Week 3</a>
+      <a href="week-4.html">Week 4</a>
+      <a href="problems.html">Problems</a>
+      <a href="projects.html">Projects</a>
+      <a href="capstone.html">Capstone</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="assets/js/app.js"></script>
+</body>
+</html>

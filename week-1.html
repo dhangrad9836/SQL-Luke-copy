@@ -1,0 +1,1286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Week 1 — Foundations: raw exports to answers | MRI Ops SQL Bootcamp</title>
+<meta name="description" content="Week 1 of the MRI Ops SQL Bootcamp: SELECT, filters, CASE, aggregates, joins, CTEs and subqueries on 11,000 real-shaped MRI exams.">
+<link rel="stylesheet" href="assets/css/styles.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2334e0cf'/%3E%3Ctext x='16' y='22' font-family='monospace' font-size='14' font-weight='bold' text-anchor='middle' fill='%2304121a'%3ESQL%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <a class="brand" href="index.html">
+    <span class="brand-mark">MR</span>
+    <span>MRI Ops SQL Bootcamp<small>4 weeks · data engineering</small></span>
+  </a>
+  <button class="menu-toggle" type="button" aria-expanded="false">Menu</button>
+  <nav class="nav" aria-label="Main">
+    <a href="index.html">Overview</a>
+    <a href="setup.html">Lab setup</a>
+    <a href="postgres.html">Postgres</a>
+    <a href="week-1.html">Week 1</a>
+    <a href="week-2.html">Week 2</a>
+    <a href="week-3.html">Week 3</a>
+    <a href="week-4.html">Week 4</a>
+    <a href="problems.html">Problems</a>
+    <a href="projects.html">Projects</a>
+    <a href="capstone.html">Capstone</a>
+  </nav>
+  <span class="progress-pill" data-scope="page" title="Checklist progress on this page">
+    <span class="ring"></span>
+    <span class="js-progress-label">0%</span>
+  </span>
+</header>
+
+<div class="layout">
+  <aside class="sidebar" aria-label="Week 1 navigation">
+    <div class="side-group">
+      <p class="side-title">Week 1 · Foundations</p>
+      <a class="side-link" href="#overview"><span class="n">0</span> Week overview</a>
+      <a class="side-link" href="#day-1"><span class="n">1</span> First queries</a>
+      <a class="side-link" href="#day-2"><span class="n">2</span> Filters, patterns, CASE</a>
+      <a class="side-link" href="#day-3"><span class="n">3</span> Aggregates</a>
+      <a class="side-link" href="#day-4"><span class="n">4</span> Joins and cardinality</a>
+      <a class="side-link" href="#day-5"><span class="n">5</span> Subqueries, CTEs, order</a>
+      <a class="side-link" href="#project"><span class="n">M</span> Week 1 mini project</a>
+    </div>
+    <div class="side-group">
+      <p class="side-title">Course</p>
+      <a class="side-link" href="setup.html"><span class="n">S</span> Lab setup</a>
+      <a class="side-link" href="week-2.html"><span class="n">2</span> Week 2: Modeling</a>
+      <a class="side-link" href="week-3.html"><span class="n">3</span> Week 3: Advanced SQL</a>
+      <a class="side-link" href="week-4.html"><span class="n">4</span> Week 4: Pipelines</a>
+      <a class="side-link" href="projects.html"><span class="n">P</span> Projects</a>
+      <a class="side-link" href="capstone.html"><span class="n">C</span> Capstone</a>
+    </div>
+  </aside>
+
+  <main id="main" class="content">
+    <div class="page-head" id="overview">
+      <p class="eyebrow">Week 1 of 4 · foundations</p>
+      <h1>Raw exports to answers</h1>
+      <p class="lede">
+        Five days, one question: what is actually inside an MRI operations export?
+        You will query 11,160 exams, 8 scanners and 2,600 patients until the shape of the data
+        is obvious. No modeling yet. Just you, the tables and the questions an imaging manager asks.
+      </p>
+      <div class="meta-chips">
+        <span class="chip"><strong>5</strong> lab days</span>
+        <span class="chip"><strong>15</strong> exercises</span>
+        <span class="chip"><strong>15</strong> problems</span>
+        <span class="chip"><strong>1</strong> mini project</span>
+        <span class="chip">Engine: <strong>DuckDB</strong></span>
+      </div>
+      <p class="small muted" style="margin-top:16px;">
+        New here? Do the <a href="setup.html">lab setup</a> first. Every command below assumes
+        you are in the project folder with <code>mri_ops.duckdb</code> built.
+      </p>
+      <button class="btn btn--ghost sidebar-toggle" type="button" aria-expanded="false" style="margin-top:10px;">Show week menu</button>
+    </div>
+
+    <div class="callout callout--tip">
+      <span class="callout-title">How to use this page</span>
+      <p>Read the concept, then run the walkthrough in your own window. Do the exercises before you open the solution.
+      Finish with the problems. Each day ends with a checkpoint checklist, and that checklist is your progress ring.</p>
+    </div>
+
+    <h2>Your data: four systems, one study</h2>
+    <p>
+      In a real imaging department, one MRI exam touches four systems: the RIS books it, the scanner
+      acquires it, the PACS stores the images, and the reporting system produces the report. This course
+      gives you one flat export from each, in the <code>raw</code> schema.
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Table</th><th>Rows</th><th>What one row means</th><th>Comes from</th></tr></thead>
+        <tbody>
+          <tr><td><code>raw.exams</code></td><td>11,160</td><td>One booked study (one accession)</td><td>RIS</td></tr>
+          <tr><td><code>raw.series</code></td><td>69,039</td><td>One DICOM series inside a study</td><td>PACS</td></tr>
+          <tr><td><code>raw.reports</code></td><td>10,578</td><td>One radiology report for a study</td><td>Reporting system</td></tr>
+          <tr><td><code>raw.scanner_events</code></td><td>290</td><td>One downtime, maintenance or calibration event</td><td>Scanner log</td></tr>
+          <tr><td><code>raw.patients</code></td><td>2,600</td><td>One patient (de-identified)</td><td>RIS</td></tr>
+          <tr><td><code>raw.scanners</code></td><td>8</td><td>One MRI room</td><td>Asset register</td></tr>
+          <tr><td><code>raw.protocols</code></td><td>29</td><td>One protocol and its reference sequence</td><td>Protocol library</td></tr>
+          <tr><td><code>raw.contrast_injections</code></td><td>4,412</td><td>One contrast injection</td><td>Injection log</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout callout--mri">
+      <span class="callout-title">MRI connection: study, series, instance</span>
+      <p>You already know the DICOM hierarchy: a study holds series, a series holds instances (images).
+      In this database that becomes three levels of grain: <code>raw.exams</code> (study), <code>raw.series</code> (series),
+      and <code>raw.series.instance_count</code> (how many images are in that series). Every modeling decision in Week 2
+      is about picking one grain and staying consistent.</p>
+    </div>
+
+    <!-- ============================================================ DAY 1 -->
+    <section class="day" id="day-1">
+      <div class="day-head">
+        <span class="day-badge">Day 1</span>
+        <span class="badge">Foundations</span>
+        <span class="small muted">60–75 min</span>
+      </div>
+      <h2>Your first queries: exams, scanners, protocols</h2>
+      <p class="day-goal"><b>Goal:</b> read data with <code>SELECT</code>, limit what you see, remove duplicates, and sort. Learn the six columns that describe every exam.</p>
+
+      <h3>Why this matters in an MRI suite</h3>
+      <p>
+        When the modality lead asks "how many studies did we do last quarter", they are asking for a row count.
+        When they ask "which room is slowest", they want a sort. Before any modelling or pipeline work,
+        you must be able to look at a table and know what one row means. That single habit prevents most bad reports.
+      </p>
+
+      <h3>The anatomy of a query</h3>
+      <p>Every query in this course has the same skeleton:</p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>skeleton</span></div>
+        <pre><code>SELECT   which columns
+FROM     which table
+WHERE    which rows
+ORDER BY how to sort
+LIMIT    how many rows to show;</code></pre>
+      </div>
+      <p>
+        SQL is written in this order. The engine does the work in a different order, which you will meet on Day 5.
+        Keep the keyword order in mind now: <code>SELECT</code>, <code>FROM</code>, <code>WHERE</code>,
+        <code>GROUP BY</code>, <code>HAVING</code>, <code>ORDER BY</code>, <code>LIMIT</code>.
+      </p>
+
+      <h3>Walkthrough 1.1 — look at the shape of a table</h3>
+      <p>Start with DuckDB's two inspection commands. They answer "what columns, what types, what values" without reading all 11,160 rows.</p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>inspect the exams table</span></div>
+        <pre><code>-- What columns and types does the exam feed have?
+DESCRIBE raw.exams;
+
+-- What do the values look like? One row per column: min, max, nulls, distinct values.
+SUMMARIZE raw.exams;</code></pre>
+      </div>
+      <p><code>DESCRIBE</code> shows <code>exam_id</code> as <code>INTEGER</code>, <code>scheduled_at</code> as <code>TIMESTAMP</code>,
+      and <code>ingested_at</code> as <code>VARCHAR</code>. That last one is a red flag: a timestamp stored as text cannot be
+      sorted or compared correctly. You fix it in Week 2. For now, notice it.</p>
+
+      <h3>Walkthrough 1.2 — 10 exams, oldest first</h3>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>walkthrough</span></div>
+        <pre><code>SELECT exam_id, accession, patient_id, scanner_id, status, priority, scheduled_at
+FROM raw.exams
+ORDER BY scheduled_at
+LIMIT 10;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>exam_id</th><th>accession</th><th>patient_id</th><th>scanner_id</th><th>status</th><th>priority</th><th>scheduled_at</th></tr></thead>
+          <tbody>
+            <tr><td>500001</td><td>ACC60500001</td><td>9</td><td>NULL</td><td>completed</td><td>Routine</td><td>2025-01-01 07:00:00</td></tr>
+            <tr><td>500002</td><td>ACC60500002</td><td>412</td><td>102</td><td>completed</td><td>Routine</td><td>2025-01-01 07:00:00</td></tr>
+            <tr><td>500003</td><td>ACC60500003</td><td>1388</td><td>105</td><td>completed</td><td>Urgent</td><td>2025-01-01 07:00:00</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="small muted">
+        Your patient_id and scanner_id values will match, because the dataset is generated with a fixed seed.
+        Rows with the same <code>scheduled_at</code> are three rooms scanning at 07:00. Row 1 has no scanner: a real
+        operational gap that becomes an exercise and, later, a data quality test.
+      </p>
+
+      <h3>Walkthrough 1.3 — distinct values and sorting</h3>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>market scan of the fleet</span></div>
+        <pre><code>SELECT scanner_id, manufacturer, model, field_strength_t, install_date
+FROM raw.scanners
+ORDER BY field_strength_t DESC, install_date DESC;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>scanner_id</th><th>manufacturer</th><th>model</th><th>field_strength_t</th><th>install_date</th></tr></thead>
+          <tbody>
+            <tr><td>101</td><td>Siemens</td><td>MAGNETOM Vida</td><td>3.0</td><td>2021-03-14</td></tr>
+            <tr><td>102</td><td>GE</td><td>SIGNA Premier</td><td>3.0</td><td>2019-08-02</td></tr>
+            <tr><td>105</td><td>GE</td><td>SIGNA Voyager</td><td>3.0</td><td>2022-06-18</td></tr>
+            <tr><td>108</td><td>Siemens</td><td>MAGNETOM Vida</td><td>3.0</td><td>2024-01-15</td></tr>
+            <tr><td>104</td><td>Philips</td><td>Ingenia Ambition</td><td>1.5</td><td>2020-11-09</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Four 3.0T rooms and four 1.5T rooms. Two of them are the same model (two MAGNETOM Vida units), which is why
+        readings that group by model alone will merge two different rooms. Always check whether you need the
+        <strong>scanner id</strong> or the <strong>model</strong>. It changes the answer.
+      </p>
+      <div class="callout callout--warn">
+        <span class="callout-title">DISTINCT is not a fix</span>
+        <p><code>SELECT DISTINCT</code> removes duplicate rows from your output. It does not remove duplicate rows from the data.
+        If a study was sent twice, <code>DISTINCT</code> on all columns will still keep both copies when any column differs
+        (an id, a timestamp, a priority). You will see this on Day 4 and fix it properly in Week 2.</p>
+      </div>
+
+      <h3>Exercises</h3>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 1.1</span><h4>Count the cancellations</h4></div>
+        <p>How many exams have status <code>'cancelled'</code>?</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT count(*) AS cancelled_exams
+FROM raw.exams
+WHERE status = 'cancelled';</code></pre></div>
+          <p class="small">Result: <strong>321</strong>. Text values need single quotes. Double quotes are for identifiers in SQL, not values.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 1.2</span><h4>What body parts do we scan?</h4></div>
+        <p>List every distinct <code>body_part</code> in <code>raw.exams</code>, alphabetically.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT DISTINCT body_part
+FROM raw.exams
+ORDER BY body_part;</code></pre></div>
+          <p class="small">7 rows: Body, Brain, Breast, Cardiac, Musculoskeletal, Spine, Vascular.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 1.3</span><h4>Which exams have no scanner?</h4></div>
+        <p>Count the exams where <code>scanner_id</code> is missing. Then list 5 exam ids with their scheduled time.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT count(*) AS unassigned_exams
+FROM raw.exams
+WHERE scanner_id IS NULL;
+
+SELECT exam_id, scheduled_at, status
+FROM raw.exams
+WHERE scanner_id IS NULL
+ORDER BY scheduled_at
+LIMIT 5;</code></pre></div>
+          <p class="small">Result: <strong>40</strong>. Use <code>IS NULL</code>, never <code>= NULL</code>. That comparison returns unknown, so it matches nothing.</p>
+        </details>
+      </div>
+
+      <h3>Problems</h3>
+      <p class="small muted">Practice set: <a href="problems.html#week-1">Week 1 SQL tasks</a>: 4 easy, 4 medium, 2 hard. Write each query, then check the hint or the solution.</p>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 1.1</span><h4>STAT volume</h4><span class="small muted">easy</span></div>
+        <p>How many exams were booked as <code>STAT</code>? Your column must be named <code>stat_exams</code>.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT count(*) AS stat_exams
+FROM raw.exams
+WHERE priority = 'STAT';</code></pre></div>
+          <p class="small">Result: <strong>355</strong>. Case matters for text values: <code>'STAT'</code> is not <code>'stat'</code>.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 1.2</span><h4>Missing insurance</h4><span class="small muted">easy</span></div>
+        <p>How many patients have no insurance recorded?</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT count(*) AS missing_insurance
+FROM raw.patients
+WHERE insurance IS NULL;</code></pre></div>
+          <p class="small">Result: <strong>434</strong>. In Week 2 you will convert this null to <code>'Unknown'</code> in staging so reports never show a blank.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 1.3</span><h4>The five latest bookings</h4><span class="small muted">easy</span></div>
+        <p>Show the 5 most recently scheduled exams: id, scheduled time, status and priority.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT exam_id, scheduled_at, status, priority
+FROM raw.exams
+ORDER BY scheduled_at DESC
+LIMIT 5;</code></pre></div>
+          <p class="small">The newest scheduled exam is 2026-06-30 17:40:00. One habit worth building: always sanity-check the date range of any table before you report on it.</p>
+        </details>
+      </div>
+
+      <h3>Checkpoint</h3>
+      <ul class="checklist">
+        <li><input type="checkbox" data-task-id="w1d1-1" id="w1d1-1"><label for="w1d1-1">I can describe what one row of <code>raw.exams</code> means.</label></li>
+        <li><input type="checkbox" data-task-id="w1d1-2" id="w1d1-2"><label for="w1d1-2">I ran <code>DESCRIBE</code> and <code>SUMMARIZE</code> on at least two tables.</label></li>
+        <li><input type="checkbox" data-task-id="w1d1-3" id="w1d1-3"><label for="w1d1-3">I know why <code>scanner_id IS NULL</code> and <code>scanner_id = NULL</code> are different.</label></li>
+        <li><input type="checkbox" data-task-id="w1d1-4" id="w1d1-4"><label for="w1d1-4">I saved my Day 1 queries in a file and committed them to my repo.</label></li>
+      </ul>
+    </section>
+
+    <!-- ============================================================ DAY 2 -->
+    <section class="day" id="day-2">
+      <div class="day-head">
+        <span class="day-badge">Day 2</span>
+        <span class="badge">Filtering</span>
+        <span class="small muted">75–90 min</span>
+      </div>
+      <h2>Filtering, patterns, CASE and dates</h2>
+      <p class="day-goal"><b>Goal:</b> slice exams by date, priority and protocol name, and turn raw values into readable labels with <code>CASE</code>.</p>
+
+      <h3>Why this matters in an MRI suite</h3>
+      <p>
+        Every operations question has a filter hidden in it. "How many STAT head exams did we scan in March on the 1.5T rooms?"
+        is a date filter, a priority filter, a body part filter and a join away. If you cannot write the filter,
+        you cannot answer the question, and someone builds a spreadsheet instead.
+      </p>
+
+      <h3>Operators you will use every day</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Operator</th><th>Use it for</th><th>MRI example</th></tr></thead>
+          <tbody>
+            <tr><td><code>=</code> <code>!=</code> <code>&lt;</code> <code>&gt;=</code></td><td>exact comparisons</td><td><code>priority = 'STAT'</code></td></tr>
+            <tr><td><code>AND</code> <code>OR</code> <code>NOT</code></td><td>combining conditions</td><td><code>status = 'completed' AND priority != 'STAT'</code></td></tr>
+            <tr><td><code>BETWEEN</code></td><td>inclusive ranges</td><td><code>field_strength_t BETWEEN 1.5 AND 3.0</code></td></tr>
+            <tr><td><code>IN</code></td><td>a list of accepted values</td><td><code>manufacturer IN ('GE', 'Siemens')</code></td></tr>
+            <tr><td><code>LIKE</code> / <code>ILIKE</code></td><td>pattern match (<code>%</code> any, <code>_</code> one char)</td><td><code>protocol_name ILIKE '%spine%'</code></td></tr>
+            <tr><td><code>IS NULL</code></td><td>missing values</td><td><code>ended_at IS NULL</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Walkthrough 2.1 — a month, a priority, a date range</h3>
+      <p>Filtering a timestamp column is the most common place beginners lose rows. Compare with a half-open range: <code>&gt;= start</code> and <code>&lt; next month</code>. It never drops the last second of the month.</p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>March 2025 STAT exams</span></div>
+        <pre><code>SELECT exam_id, scheduled_at, status, priority, body_part
+FROM raw.exams
+WHERE scheduled_at &gt;= DATE '2025-03-01'
+  AND scheduled_at &lt;  DATE '2025-04-01'
+  AND priority = 'STAT'
+  AND status = 'completed'
+ORDER BY scheduled_at
+LIMIT 8;</code></pre>
+      </div>
+      <p>
+        <code>BETWEEN DATE '2025-03-01' AND DATE '2025-03-31'</code> looks safer but it quietly cuts off
+        everything after midnight on 31 March. Use the half-open form and you will never explain a missing exam again.
+      </p>
+
+      <h3>Walkthrough 2.2 — patterns on protocol names</h3>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>ILIKE for case-insensitive search</span></div>
+        <pre><code>SELECT protocol_id, protocol_name, body_part, sequence_label, requires_contrast
+FROM raw.protocols
+WHERE protocol_name ILIKE '%spine%'
+   OR body_part = 'Spine'
+ORDER BY protocol_name;</code></pre>
+      </div>
+      <p>
+        <code>LIKE</code> is case-sensitive on most engines; <code>ILIKE</code> is not. DuckDB and PostgreSQL both support
+        <code>ILIKE</code>. In SQL Server you would use a case-insensitive collation instead, and in MySQL
+        <code>LIKE</code> is case-insensitive by default. This is the kind of small difference that makes a query
+        "work on my machine" and fail in production.
+      </p>
+
+      <h3>Walkthrough 2.3 — CASE turns values into meaning</h3>
+      <p>Raw exports carry codes. Reports need words. <code>CASE</code> is how you translate, and it is the workhorse of every mart you will build later.</p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>classify exam length</span></div>
+        <pre><code>SELECT
+    CASE
+        WHEN started_at IS NULL OR ended_at IS NULL THEN 'not scanned'
+        WHEN date_diff('minute', started_at, ended_at) &lt; 30 THEN 'short (&lt;30 min)'
+        WHEN date_diff('minute', started_at, ended_at) &lt; 60 THEN 'standard (30-59 min)'
+        ELSE 'long (60+ min)'
+    END AS exam_length,
+    count(*) AS exams
+FROM raw.exams
+GROUP BY exam_length
+ORDER BY exams DESC;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>exam_length</th><th>exams</th></tr></thead>
+          <tbody>
+            <tr><td>standard (30-59 min)</td><td>6,926</td></tr>
+            <tr><td>long (60+ min)</td><td>3,415</td></tr>
+            <tr><td>not scanned</td><td>429</td></tr>
+            <tr><td>short (&lt;30 min)</td><td>390</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="small muted">
+        The counts depend on duplicate rows still being in the raw feed, which is exactly why Week 2 starts with deduplication.
+        The shape of the answer is what matters today: three real buckets and one "no data" bucket. Never hide the fourth bucket.
+      </p>
+      <div class="callout callout--tip">
+        <span class="callout-title">Always make a bucket for missing data</span>
+        <p>If you leave nulls out of a <code>CASE</code>, they fall into <code>ELSE</code> and silently join a real category.
+        That is how "long exams" reports end up inflated by cancelled studies. State the missing bucket in the query.</p>
+      </div>
+
+      <h3>Exercises</h3>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 2.1</span><h4>Contrast protocols only</h4></div>
+        <p>List protocols that require contrast. The column is text: <code>'Y'</code> or <code>'N'</code>.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT protocol_id, protocol_name, sequence_label
+FROM raw.protocols
+WHERE requires_contrast = 'Y'
+ORDER BY protocol_name;</code></pre></div>
+          <p class="small">10 of the 29 protocols require contrast. In Week 2 you cast this to a real <code>BOOLEAN</code>, because text flags invite typos like <code>'y'</code> and <code>'yes'</code>.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 2.2</span><h4>Long studies on the fly</h4></div>
+        <p>Find completed exams that took longer than 90 minutes. Return exam id, scanner, start, end and duration in minutes, longest first.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT
+    exam_id,
+    scanner_id,
+    started_at,
+    ended_at,
+    date_diff('minute', started_at, ended_at) AS minutes
+FROM raw.exams
+WHERE status = 'completed'
+  AND date_diff('minute', started_at, ended_at) &gt; 90
+ORDER BY minutes DESC;</code></pre></div>
+          <p class="small">The longest completed study is 97 minutes. That ceiling is a property of the synthetic data, and a reminder to check ranges before you trust a threshold.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 2.3</span><h4>Field strength label</h4></div>
+        <p>Return each scanner with a label: <code>'3T'</code> when <code>field_strength_t = 3.0</code>, <code>'1.5T'</code> when it is 1.5, and <code>'other'</code> otherwise.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT
+    scanner_id,
+    model,
+    field_strength_t,
+    CASE
+        WHEN field_strength_t = 3.0 THEN '3T'
+        WHEN field_strength_t = 1.5 THEN '1.5T'
+        ELSE 'other'
+    END AS strength_label
+FROM raw.scanners
+ORDER BY scanner_id;</code></pre></div>
+          <p class="small">DuckDB also has <code>CASE field_strength_t WHEN 3.0 THEN '3T' ... END</code> for equality-only cases. Use the searched form as soon as you need ranges.</p>
+        </details>
+      </div>
+
+      <h3>Problems</h3>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 2.1</span><h4>Two vendors</h4><span class="small muted">easy</span></div>
+        <p>List scanners made by GE or Philips, newest install first. Use <code>IN</code>.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT scanner_id, manufacturer, model, install_date
+FROM raw.scanners
+WHERE manufacturer IN ('GE', 'Philips')
+ORDER BY install_date DESC;</code></pre></div>
+          <p class="small">3 rows: MR-105 (GE, 2022), MR-104 (Philips, 2020), MR-102 (GE, 2019).</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 2.2</span><h4>Cancer care, across names</h4><span class="small muted">medium</span></div>
+        <p>Find every exam whose <code>body_part</code> is Breast or whose protocol name contains "breast". Return exam id, body part and scheduled date for January 2026 only.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT e.exam_id, e.body_part, e.scheduled_at
+FROM raw.exams e
+JOIN raw.protocols p ON p.protocol_id = e.protocol_id
+WHERE (e.body_part = 'Breast' OR p.protocol_name ILIKE '%breast%')
+  AND e.scheduled_at &gt;= DATE '2026-01-01'
+  AND e.scheduled_at &lt;  DATE '2026-02-01'
+ORDER BY e.scheduled_at;</code></pre></div>
+          <p class="small">This is a join, which is tomorrow's topic. If it feels early, that is fine: read it as "attach the protocol row to each exam". The pattern <code>OR</code> inside brackets plus <code>AND</code> outside is the one to notice.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 2.3</span><h4>Waiting bands</h4><span class="small muted">medium</span></div>
+        <p>Bucket exams into wait bands using <code>wait minutes = started_at - scheduled_at</code>: <code>'under 10'</code>, <code>'10-19'</code>, <code>'20-29'</code>, <code>'30+'</code>, and <code>'not started'</code>. Count each band.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT
+    CASE
+        WHEN started_at IS NULL THEN 'not started'
+        WHEN date_diff('minute', scheduled_at, started_at) &lt; 10 THEN 'under 10'
+        WHEN date_diff('minute', scheduled_at, started_at) &lt; 20 THEN '10-19'
+        WHEN date_diff('minute', scheduled_at, started_at) &lt; 30 THEN '20-29'
+        ELSE '30+'
+    END AS wait_band,
+    count(*) AS exams
+FROM raw.exams
+GROUP BY wait_band
+ORDER BY exams DESC;</code></pre></div>
+          <p class="small">Ordering the buckets by count hides the natural order. Add <code>ORDER BY CASE wait_band WHEN 'under 10' THEN 1 ...</code> when a manager needs to read it left to right. That trick shows up again in Week 3's pivots.</p>
+        </details>
+      </div>
+
+      <h3>Checkpoint</h3>
+      <ul class="checklist">
+        <li><input type="checkbox" data-task-id="w1d2-1" id="w1d2-1"><label for="w1d2-1">I can filter a timestamp with a half-open range and say why it beats <code>BETWEEN</code>.</label></li>
+        <li><input type="checkbox" data-task-id="w1d2-2" id="w1d2-2"><label for="w1d2-2">I can write a <code>CASE</code> with a missing-data bucket.</label></li>
+        <li><input type="checkbox" data-task-id="w1d2-3" id="w1d2-3"><label for="w1d2-3">I know the difference between <code>LIKE</code> and <code>ILIKE</code>.</label></li>
+        <li><input type="checkbox" data-task-id="w1d2-4" id="w1d2-4"><label for="w1d2-4">I completed all three problems without opening the solutions first.</label></li>
+      </ul>
+    </section>
+
+    <!-- ============================================================ DAY 3 -->
+    <section class="day" id="day-3">
+      <div class="day-head">
+        <span class="day-badge">Day 3</span>
+        <span class="badge">Aggregates</span>
+        <span class="small muted">75–90 min</span>
+      </div>
+      <h2>Aggregates: volume, scan minutes, medians</h2>
+      <p class="day-goal"><b>Goal:</b> collapse thousands of rows into the two or three numbers a manager actually needs, without lying with averages.</p>
+
+      <h3>Why this matters in an MRI suite</h3>
+      <p>
+        "How busy was MR-104 last month?" is not a row. It is a count, and a sum of minutes, and maybe a median.
+        Aggregates turn raw exams into capacity facts. They are also where most reporting errors live, because
+        an average hides the outliers that ruin a schedule.
+      </p>
+
+      <h3>The aggregate toolbox</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Gotcha</th></tr></thead>
+          <tbody>
+            <tr><td><code>count(*)</code></td><td>rows, including nulls</td><td>Counts duplicate exams too</td></tr>
+            <tr><td><code>count(column)</code></td><td>non-null values in that column</td><td>Silently smaller than <code>count(*)</code></td></tr>
+            <tr><td><code>count(DISTINCT column)</code></td><td>unique values</td><td>Slower, and still ignores nulls</td></tr>
+            <tr><td><code>sum</code> / <code>avg</code></td><td>total and mean of a number</td><td><code>avg</code> skips nulls, so the denominator shrinks</td></tr>
+            <tr><td><code>min</code> / <code>max</code></td><td>range edges</td><td>Great for sanity checks before you report</td></tr>
+            <tr><td><code>median(x)</code> / <code>quantile_cont(x, 0.9)</code></td><td>middle value, 90th percentile</td><td>DuckDB syntax. PostgreSQL: <code>percentile_cont(0.9) WITHIN GROUP (ORDER BY x)</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Walkthrough 3.1 — one row per scanner</h3>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>volume and mean scan time</span></div>
+        <pre><code>SELECT
+    scanner_id,
+    count(*)                                                   AS exams,
+    sum(CASE WHEN status = 'completed' THEN 1 ELSE 0 END)      AS completed,
+    round(avg(date_diff('minute', started_at, ended_at)), 1)   AS avg_scan_minutes
+FROM raw.exams
+GROUP BY scanner_id
+ORDER BY exams DESC;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>scanner_id</th><th>exams</th><th>completed</th><th>avg_scan_minutes</th></tr></thead>
+          <tbody>
+            <tr><td>101</td><td>2,118</td><td>2,039</td><td>51.4</td></tr>
+            <tr><td>102</td><td>1,891</td><td>1,813</td><td>50.8</td></tr>
+            <tr><td>105</td><td>1,712</td><td>1,645</td><td>51.6</td></tr>
+            <tr><td>106</td><td>1,310</td><td>1,266</td><td>55.1</td></tr>
+            <tr><td>104</td><td>1,308</td><td>1,260</td><td>55.1</td></tr>
+            <tr><td>103</td><td>1,043</td><td>1,003</td><td>54.9</td></tr>
+            <tr><td>107</td><td>930</td><td>898</td><td>54.0</td></tr>
+            <tr><td>108</td><td>808</td><td>767</td><td>52.1</td></tr>
+            <tr><td>NULL</td><td>40</td><td>40</td><td>53.2</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Read it like an operations report: the 3T rooms (101, 102, 105) carry the volume and finish faster.
+        The 1.5T rooms (103, 104, 106, 107) run about 3–4 minutes longer per study. And 40 exams have no room at all,
+        which appears as a null group because <code>GROUP BY</code> keeps nulls. That null group is a finding, not noise.
+      </p>
+
+      <h3>Walkthrough 3.2 — average hides the tail</h3>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>three views of the same duration</span></div>
+        <pre><code>SELECT
+    count(*)                                                          AS exams,
+    round(avg(date_diff('minute', started_at, ended_at)), 1)           AS mean_minutes,
+    round(quantile_cont(date_diff('minute', started_at, ended_at), 0.5), 0) AS median_minutes,
+    round(quantile_cont(date_diff('minute', started_at, ended_at), 0.9), 0) AS p90_minutes
+FROM raw.exams
+WHERE status = 'completed'
+  AND started_at IS NOT NULL
+  AND ended_at IS NOT NULL;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>exams</th><th>mean_minutes</th><th>median_minutes</th><th>p90_minutes</th></tr></thead>
+          <tbody><tr><td>10,578</td><td>52.8</td><td>52</td><td>72</td></tr></tbody>
+        </table>
+      </div>
+      <p>
+        The mean and the median are close, so no wild outliers. The p90 is the useful one for scheduling:
+        90% of studies finish within 72 minutes. If you book 60-minute slots, roughly one study in five overruns.
+        That is the sentence an operations manager can act on. "Average is 52.8" is not.
+      </p>
+
+      <h3>Walkthrough 3.3 — HAVING filters groups, not rows</h3>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>no-show rate by body part</span></div>
+        <pre><code>SELECT
+    body_part,
+    count(*)                                   AS exams,
+    sum(CASE WHEN status = 'no-show' THEN 1 ELSE 0 END) AS no_shows,
+    round(100.0 * sum(CASE WHEN status = 'no-show' THEN 1 ELSE 0 END) / count(*), 2) AS no_show_pct
+FROM raw.exams
+GROUP BY body_part
+HAVING count(*) &gt; 1000
+ORDER BY no_show_pct DESC;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>body_part</th><th>exams</th><th>no_shows</th><th>no_show_pct</th></tr></thead>
+          <tbody>
+            <tr><td>Spine</td><td>1,846</td><td>27</td><td>1.46</td></tr>
+            <tr><td>Vascular</td><td>1,154</td><td>12</td><td>1.04</td></tr>
+            <tr><td>Musculoskeletal</td><td>1,741</td><td>15</td><td>0.86</td></tr>
+            <tr><td>Brain</td><td>1,777</td><td>15</td><td>0.84</td></tr>
+            <tr><td>Body</td><td>2,916</td><td>24</td><td>0.82</td></tr>
+            <tr><td>Cardiac</td><td>1,134</td><td>9</td><td>0.79</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout callout--warn">
+        <span class="callout-title">WHERE before GROUP BY, HAVING after</span>
+        <p><code>WHERE</code> removes rows before grouping. <code>HAVING</code> removes groups after aggregation.
+        If you write <code>WHERE count(*) &gt; 1000</code>, the engine fails before it even groups, because
+        <code>count(*)</code> does not exist yet at that point.</p>
+      </div>
+      <div class="callout callout--danger">
+        <span class="callout-title">Divide by zero is a production incident</span>
+        <p>Any ratio can hit a zero denominator. Use <code>nullif(denominator, 0)</code>, as in
+        <code>round(100.0 * x / nullif(y, 0), 2)</code>. You get a null instead of a crash, and nulls are visible in reports.
+        You will use this pattern in every mart.</p>
+      </div>
+
+      <h3>Exercises</h3>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 3.1</span><h4>Volume by vendor</h4></div>
+        <p>Count completed exams per <code>manufacturer</code>, highest first.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT sc.manufacturer, count(*) AS completed_exams
+FROM raw.exams e
+JOIN raw.scanners sc USING (scanner_id)
+WHERE e.status = 'completed'
+GROUP BY sc.manufacturer
+ORDER BY completed_exams DESC;</code></pre></div>
+          <p class="small">Siemens 5,075 · GE 3,458 · Philips 1,260 · Canon 898. Notice the join silently drops the 40 exams with no scanner. That is tomorrow's lesson.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 3.2</span><h4>How many patients?</h4></div>
+        <p>How many distinct patients appear in <code>raw.exams</code>? Compare that to the 2,600 rows in <code>raw.patients</code> and explain the gap in one sentence.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT count(DISTINCT patient_id) AS patients_with_exams
+FROM raw.exams;</code></pre></div>
+          <p class="small">Result: <strong>1,855</strong>. 745 patient records have no exam in this export window — a normal sign of a table that keeps everyone on file, not just recent visitors.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 3.3</span><h4>Big body parts only</h4></div>
+        <p>Return body parts with more than 1,700 exams, with the count. Order by count.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT body_part, count(*) AS exams
+FROM raw.exams
+GROUP BY body_part
+HAVING count(*) &gt; 1700
+ORDER BY exams DESC;</code></pre></div>
+          <p class="small">4 rows: Body 2,916 · Spine 1,846 · Brain 1,777 · Musculoskeletal 1,741.</p>
+        </details>
+      </div>
+
+      <h3>Problems</h3>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 3.1</span><h4>Site league table</h4><span class="small muted">easy</span></div>
+        <p>Exams per site, with the site name. Include sites with zero exams if any exist.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT s.site_name, count(e.exam_id) AS exams
+FROM raw.sites s
+LEFT JOIN raw.exams e USING (site_id)
+GROUP BY s.site_name
+ORDER BY exams DESC;</code></pre></div>
+          <p class="small">Northgate 5,860 · Riverbend 3,020 · Cascade 2,240. <code>count(e.exam_id)</code> returns 0 for a site with no exams, while <code>count(*)</code> would return 1. That difference matters in footnotes and dashboards.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 3.2</span><h4>Median turnaround</h4><span class="small muted">medium</span></div>
+        <p>For each report status (<code>final</code>, <code>addendum</code>, <code>preliminary</code>), show the report count and the median turnaround in minutes.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT
+    report_status,
+    count(*) AS reports,
+    round(quantile_cont(date_diff('minute', dictation_start, signed_at), 0.5), 1) AS median_tat_minutes
+FROM raw.reports
+GROUP BY report_status
+ORDER BY reports DESC;</code></pre></div>
+          <p class="small">final 10,312 · addendum 139 · preliminary 127. Median TAT sits near 143 minutes overall. Addenda are usually faster because they are small edits.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 3.3</span><h4>Safe utilisation ratio</h4><span class="small muted">medium</span></div>
+        <p>For each scanner, compute total scan minutes in June 2026 and divide it by 10 hours × number of weekdays. Use <code>nullif</code> so a scanner with no capacity never crashes the query.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT
+    scanner_id,
+    sum(date_diff('minute', started_at, ended_at)) AS scan_minutes,
+    round(
+        100.0 * sum(date_diff('minute', started_at, ended_at))
+        / nullif(600 * 22, 0), 1
+    ) AS utilisation_pct
+FROM raw.exams
+WHERE status = 'completed'
+  AND scheduled_at &gt;= DATE '2026-06-01'
+  AND scheduled_at &lt;  DATE '2026-07-01'
+GROUP BY scanner_id
+ORDER BY utilisation_pct DESC;</code></pre></div>
+          <p class="small">June 2026 has 22 weekdays, so capacity is 13,200 minutes per room. Write the 22 as a documented constant, not a magic number. On Day 5 you will replace it with a real date table.</p>
+        </details>
+      </div>
+
+      <h3>Checkpoint</h3>
+      <ul class="checklist">
+        <li><input type="checkbox" data-task-id="w1d3-1" id="w1d3-1"><label for="w1d3-1">I can explain the difference between <code>WHERE</code> and <code>HAVING</code>.</label></li>
+        <li><input type="checkbox" data-task-id="w1d3-2" id="w1d3-2"><label for="w1d3-2">I know why <code>avg()</code> and <code>median()</code> can disagree.</label></li>
+        <li><input type="checkbox" data-task-id="w1d3-3" id="w1d3-3"><label for="w1d3-3">I used <code>nullif</code> in at least one ratio.</label></li>
+        <li><input type="checkbox" data-task-id="w1d3-4" id="w1d3-4"><label for="w1d3-4">I found the null group in <code>GROUP BY scanner_id</code> and can say what it means.</label></li>
+      </ul>
+    </section>
+
+    <!-- ============================================================ DAY 4 -->
+    <section class="day" id="day-4">
+      <div class="day-head">
+        <span class="day-badge">Day 4</span>
+        <span class="badge">Joins</span>
+        <span class="small muted">90 min</span>
+      </div>
+      <h2>Joins and the cardinality trap</h2>
+      <p class="day-goal"><b>Goal:</b> attach scanners, protocols and reports to exams without losing rows or inflating counts.</p>
+
+      <h3>Why this matters in an MRI suite</h3>
+      <p>
+        No single table answers an operations question. The exam knows when the scan happened; the scanner knows
+        which vendor and field strength; the report knows when the radiologist signed. Joining is how you cross
+        those systems. It is also where silent double-counting starts.
+      </p>
+
+      <h3>The four joins, in imaging language</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Join</th><th>Keeps</th><th>MRI example</th></tr></thead>
+          <tbody>
+            <tr><td><code>INNER JOIN</code></td><td>rows matched on both sides</td><td>Exams that have a scanner record</td></tr>
+            <tr><td><code>LEFT JOIN</code></td><td>all left rows, nulls when no match</td><td>All exams, even the 40 with no room assigned</td></tr>
+            <tr><td><code>RIGHT JOIN</code></td><td>all right rows</td><td>All scanners, even a room with zero exams this month</td></tr>
+            <tr><td><code>FULL OUTER JOIN</code></td><td>everything from both sides</td><td>Reconciling two source systems during a migration</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Walkthrough 4.1 — LEFT JOIN keeps the unassigned exams</h3>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>volume by site, nothing dropped</span></div>
+        <pre><code>SELECT
+    coalesce(s.site_name, 'Unassigned') AS site,
+    count(*) AS exams
+FROM raw.exams e
+LEFT JOIN raw.sites s USING (site_id)
+GROUP BY 1
+ORDER BY exams DESC;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>site</th><th>exams</th></tr></thead>
+          <tbody>
+            <tr><td>Northgate Imaging Center</td><td>5,860</td></tr>
+            <tr><td>Riverbend Hospital MRI</td><td>3,020</td></tr>
+            <tr><td>Cascade Ortho &amp; Spine</td><td>2,240</td></tr>
+            <tr><td>Unassigned</td><td>40</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Swap <code>LEFT</code> for <code>INNER</code> and the 40 unassigned exams vanish. The total drops from 11,160 to 11,120 with no error and no warning. That is how reports quietly lose data.</p>
+
+      <h3>Walkthrough 4.2 — the fan-out that doubles your numbers</h3>
+      <p>One exam has about 6.5 series. Join exams to series and every exam becomes several rows. Any <code>count(*)</code> after that join counts series, not studies.</p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>count the rows, then count the studies</span></div>
+        <pre><code>SELECT
+    count(*)                  AS joined_rows,
+    count(DISTINCT e.exam_id) AS distinct_exams,
+    round(count(*) * 1.0 / count(DISTINCT e.exam_id), 1) AS rows_per_exam
+FROM raw.exams e
+JOIN raw.series s USING (exam_id);</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>joined_rows</th><th>distinct_exams</th><th>rows_per_exam</th></tr></thead>
+          <tbody><tr><td>69,039</td><td>10,578</td><td>6.5</td></tr></tbody>
+        </table>
+      </div>
+      <div class="callout callout--warn">
+        <span class="callout-title">The one-question test</span>
+        <p>Before you trust any joined count, ask: <em>what is one row of this result?</em> If you cannot answer in one sentence,
+        you are one <code>GROUP BY</code> away from a wrong number. Later, <code>count(DISTINCT ...)</code> saves you;
+        in Week 2, the star schema removes the problem at the source.</p>
+      </div>
+
+      <h3>Walkthrough 4.3 — the anti-join: exams with no report</h3>
+      <p>Radiology's biggest operational pain is a completed study with no signed report. An anti-join finds those rows: join, then keep only the non-matches.</p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>completed exams with no report</span></div>
+        <pre><code>SELECT
+    count(*) AS completed_without_report
+FROM raw.exams e
+LEFT JOIN raw.reports r USING (exam_id)
+WHERE e.status = 'completed'
+  AND r.report_id IS NULL;</code></pre>
+      </div>
+      <p><strong>Result: 153.</strong> In a real department, that number is a radiologist phone call. Your first data quality test in Week 2 will watch it.</p>
+      <p>The same logic with <code>NOT EXISTS</code> usually runs faster and reads better:</p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>same answer, different shape</span></div>
+        <pre><code>SELECT count(*) AS completed_without_report
+FROM raw.exams e
+WHERE e.status = 'completed'
+  AND NOT EXISTS (SELECT 1 FROM raw.reports r WHERE r.exam_id = e.exam_id);</code></pre>
+      </div>
+
+      <h3>Exercises</h3>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 4.1</span><h4>Reports per radiologist</h4></div>
+        <p>Show report counts per <code>radiologist_id</code>, busiest first. Include the radiologist name from <code>raw.staff</code>.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT
+    r.radiologist_id,
+    st.staff_name,
+    count(*) AS reports
+FROM raw.reports r
+LEFT JOIN raw.staff st ON st.staff_id = r.radiologist_id
+GROUP BY 1, 2
+ORDER BY reports DESC;</code></pre></div>
+          <p class="small">14 radiologists share 10,578 reports, so the load is flat: the top reader signs 795. Flat distribution is a synthetic-data tell. Real departments always have a skew, and finding it is a standard first analysis.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 4.2</span><h4>Contrast share by body part</h4></div>
+        <p>For each body part, show exams and the percentage that required contrast. Use the protocol table.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT
+    e.body_part,
+    count(*) AS exams,
+    round(100.0 * sum(CASE WHEN p.requires_contrast = 'Y' THEN 1 ELSE 0 END)
+          / nullif(count(*), 0), 1) AS contrast_pct
+FROM raw.exams e
+JOIN raw.protocols p USING (protocol_id)
+GROUP BY e.body_part
+ORDER BY exams DESC;</code></pre></div>
+          <p class="small">Breast 100% · Brain 67.7% · Cardiac 46.8% · Body 39.1% · Musculoskeletal 34.2% · Spine 32.7% · Vascular 0%. An <code>INNER JOIN</code> is correct here: every exam has a protocol. Verify that before you assume it.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 4.3</span><h4>Orphan series</h4></div>
+        <p>Are there any series whose exam does not exist? Write the query. A result of zero is the good outcome.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT count(*) AS orphan_series
+FROM raw.series s
+LEFT JOIN raw.exams e USING (exam_id)
+WHERE e.exam_id IS NULL;</code></pre></div>
+          <p class="small">Result: <strong>0</strong>. This is a referential integrity check. In a real PACS interface, orphans happen after partial migrations. Week 2 turns this into a repeatable test.</p>
+        </details>
+      </div>
+
+      <h3>Problems</h3>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 4.1</span><h4>Exams with an injection</h4><span class="small muted">easy</span></div>
+        <p>How many exams have a contrast injection record? How many of those are completed?</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT
+    count(*) AS exams_with_injection,
+    sum(CASE WHEN e.status = 'completed' THEN 1 ELSE 0 END) AS completed
+FROM raw.exams e
+JOIN raw.contrast_injections ci USING (exam_id);</code></pre></div>
+          <p class="small">4,412 exams have an injection; all of them are completed, by construction of the feed. Confirm rather than assume: the alternative is discovering a cancelled exam with a documented injection during an audit.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 4.2</span><h4>Protocols never booked</h4><span class="small muted">medium</span></div>
+        <p>List protocols that were never used in an exam. Include the protocol name. Zero rows is a valid answer.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT p.protocol_id, p.protocol_name
+FROM raw.protocols p
+LEFT JOIN raw.exams e USING (protocol_id)
+WHERE e.exam_id IS NULL
+ORDER BY p.protocol_name;</code></pre></div>
+          <p class="small">Result: <strong>10 rows</strong>. Only 19 of the 29 protocols were booked in this 18-month window; the other 10 are maintained but never ordered. In a real protocol library, that is negotiation material for the modality lead: every row costs someone maintenance time.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 4.3</span><h4>Kill the double count</h4><span class="small muted">hard</span></div>
+        <p>Write one query that returns completed exams per body part, the number of series, and the average series per exam, in a single row per body part. The exam count must not be inflated by the series join.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>WITH per_exam AS (
+    SELECT exam_id, count(*) AS series
+    FROM raw.series
+    GROUP BY exam_id
+)
+SELECT
+    e.body_part,
+    count(*)                      AS exams,
+    sum(pe.series)                AS series,
+    round(avg(pe.series), 1)      AS avg_series_per_exam
+FROM raw.exams e
+LEFT JOIN per_exam pe USING (exam_id)
+WHERE e.status = 'completed'
+GROUP BY e.body_part
+ORDER BY exams DESC;</code></pre></div>
+          <p class="small">The trick: aggregate <strong>before</strong> you join. This is the exact pattern a star schema gives you for free, and the reason Week 2 exists.</p>
+        </details>
+      </div>
+
+      <h3>Checkpoint</h3>
+      <ul class="checklist">
+        <li><input type="checkbox" data-task-id="w1d4-1" id="w1d4-1"><label for="w1d4-1">I can say what one row of my joined result means.</label></li>
+        <li><input type="checkbox" data-task-id="w1d4-2" id="w1d4-2"><label for="w1d4-2">I saw a LEFT JOIN turn into an INNER JOIN by accident and drop rows.</label></li>
+        <li><input type="checkbox" data-task-id="w1d4-3" id="w1d4-3"><label for="w1d4-3">I wrote an anti-join with <code>LEFT JOIN ... IS NULL</code> and with <code>NOT EXISTS</code>.</label></li>
+        <li><input type="checkbox" data-task-id="w1d4-4" id="w1d4-4"><label for="w1d4-4">I can explain fan-out without looking at my notes.</label></li>
+      </ul>
+    </section>
+
+    <!-- ============================================================ DAY 5 -->
+    <section class="day" id="day-5">
+      <div class="day-head">
+        <span class="day-badge">Day 5</span>
+        <span class="badge">Structure</span>
+        <span class="small muted">90 min</span>
+      </div>
+      <h2>Subqueries, CTEs and the order of execution</h2>
+      <p class="day-goal"><b>Goal:</b> break a hard question into named steps, and understand why the engine reads your query in a different order than you wrote it.</p>
+
+      <h3>Why this matters in an MRI suite</h3>
+      <p>
+        "Which rooms are slower than the fleet average?" needs two passes: one to compute the average, one to compare each room to it.
+        You can nest that as a subquery or name it as a CTE. Naming it is how pipelines stay readable six months later, when
+        the query is three hundred lines long and someone else has to fix it at 22:00.
+      </p>
+
+      <h3>Walkthrough 5.1 — a CTE chain you can read</h3>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>rooms slower than the fleet average</span></div>
+        <pre><code>WITH scanner_stats AS (
+    SELECT
+        scanner_id,
+        count(*)                                                 AS completed_exams,
+        avg(date_diff('minute', started_at, ended_at))           AS avg_scan_minutes
+    FROM raw.exams
+    WHERE status = 'completed'
+      AND started_at IS NOT NULL
+      AND ended_at IS NOT NULL
+    GROUP BY scanner_id
+),
+fleet AS (
+    SELECT avg(avg_scan_minutes) AS fleet_avg
+    FROM scanner_stats
+)
+SELECT
+    s.scanner_id,
+    s.completed_exams,
+    round(s.avg_scan_minutes, 1) AS avg_scan_minutes,
+    round(f.fleet_avg, 1)        AS fleet_avg
+FROM scanner_stats s
+CROSS JOIN fleet f
+WHERE s.avg_scan_minutes &gt; f.fleet_avg
+ORDER BY s.avg_scan_minutes DESC;</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>scanner_id</th><th>completed_exams</th><th>avg_scan_minutes</th><th>fleet_avg</th></tr></thead>
+          <tbody>
+            <tr><td>104</td><td>1,260</td><td>55.1</td><td>52.8</td></tr>
+            <tr><td>106</td><td>1,266</td><td>55.1</td><td>52.8</td></tr>
+            <tr><td>103</td><td>1,003</td><td>54.9</td><td>52.8</td></tr>
+            <tr><td>107</td><td>898</td><td>54.0</td><td>52.8</td></tr>
+            <tr><td>NULL</td><td>40</td><td>53.2</td><td>52.8</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Four 1.5T rooms and the unassigned group are above average; every 3T room is below it. Hold that thought:
+        in the capstone, this becomes the question "is the 1.5T room slower because of field strength, or because of its
+        protocol mix?" The pure mean cannot answer that. You need to control for protocol, which is a join plus a window function.
+      </p>
+
+      <h3>Walkthrough 5.2 — a scalar subquery in the WHERE clause</h3>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>exams longer than the 90th percentile</span></div>
+        <pre><code>SELECT exam_id, scanner_id, date_diff('minute', started_at, ended_at) AS minutes
+FROM raw.exams
+WHERE status = 'completed'
+  AND date_diff('minute', started_at, ended_at) &gt; (
+        SELECT quantile_cont(date_diff('minute', started_at, ended_at), 0.9)
+        FROM raw.exams
+        WHERE status = 'completed'
+      )
+ORDER BY minutes DESC
+LIMIT 10;</code></pre>
+      </div>
+      <p>
+        The subquery returns one number, 72 minutes, and the outer query uses it as a constant. This reads well for a one-off.
+        For anything reused, move the number into a CTE so it has a name.
+      </p>
+
+      <h3>Walkthrough 5.3 — what the engine actually does</h3>
+      <p>You write <code>SELECT</code> first. The engine runs it almost last. The real order is:</p>
+      <div class="diagram">1  FROM / JOIN      build the working set
+2  WHERE            remove rows
+3  GROUP BY         collapse to groups
+4  HAVING           remove groups
+5  SELECT           compute columns, window functions
+6  DISTINCT         remove duplicate result rows
+7  ORDER BY         sort
+8  LIMIT            cut</div>
+      <p>That is why you cannot use a <code>SELECT</code> alias in <code>WHERE</code> (step 2 runs before step 5), but you can use it in <code>ORDER BY</code> (step 7 runs after). Old habits from other engines die hard: DuckDB and PostgreSQL do allow aliases in <code>GROUP BY</code>, but SQL Server does not.</p>
+      <p>Ask the engine what it did:</p>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>read the plan</span></div>
+        <pre><code>EXPLAIN ANALYZE
+SELECT scanner_id, count(*) AS exams
+FROM raw.exams
+WHERE status = 'completed'
+GROUP BY scanner_id;</code></pre>
+      </div>
+      <p class="small muted">
+        The plan is a tree read from the inside out. Look for the scan on <code>raw.exams</code>, the filter that removes
+        non-completed rows, then the hash aggregate. The numbers next to each box are rows and timing. You will read these
+        properly in Week 4, when a slow query costs real money.
+      </p>
+
+      <h3>Exercises</h3>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 5.1</span><h4>Monthly volume with a CTE</h4></div>
+        <p>Return exams per month for 2026, using a CTE to add the month key first.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>WITH exams_2026 AS (
+    SELECT exam_id, strftime(scheduled_at, '%Y-%m') AS month_key
+    FROM raw.exams
+    WHERE scheduled_at &gt;= DATE '2026-01-01'
+      AND scheduled_at &lt;  DATE '2027-01-01'
+)
+SELECT month_key, count(*) AS exams
+FROM exams_2026
+GROUP BY month_key
+ORDER BY month_key;</code></pre></div>
+          <p class="small">628 · 580 · 627 · 637 · 596 · 627. Volume is flat, so the interesting variation is in duration and turnaround, not in count.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 5.2</span><h4>Rooms above average, without a CTE</h4></div>
+        <p>Rewrite walkthrough 5.1 as a single query with a subquery in the <code>WHERE</code> clause. Same result.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT scanner_id, round(avg(date_diff('minute', started_at, ended_at)), 1) AS avg_scan_minutes
+FROM raw.exams
+WHERE status = 'completed'
+  AND started_at IS NOT NULL
+  AND ended_at IS NOT NULL
+GROUP BY scanner_id
+HAVING avg(date_diff('minute', started_at, ended_at)) &gt; (
+    SELECT avg(date_diff('minute', started_at, ended_at))
+    FROM raw.exams
+    WHERE status = 'completed'
+      AND started_at IS NOT NULL
+      AND ended_at IS NOT NULL
+)
+ORDER BY avg_scan_minutes DESC;</code></pre></div>
+          <p class="small">The CTE version is easier to test: you can run <code>scanner_stats</code> alone and check it. Prefer the version you can debug.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge">Exercise 5.3</span><h4>Existence filter</h4></div>
+        <p>Count completed exams that have a contrast injection, using <code>EXISTS</code>. Then count completed exams that do not.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT count(*) AS with_injection
+FROM raw.exams e
+WHERE e.status = 'completed'
+  AND EXISTS (SELECT 1 FROM raw.contrast_injections ci WHERE ci.exam_id = e.exam_id);
+
+SELECT count(*) AS without_injection
+FROM raw.exams e
+WHERE e.status = 'completed'
+  AND NOT EXISTS (SELECT 1 FROM raw.contrast_injections ci WHERE ci.exam_id = e.exam_id);</code></pre></div>
+          <p class="small">4,412 with, 6,319 without. Together they equal the 10,731 completed exams in the raw feed, which is how you prove the two halves are exhaustive.</p>
+          <p class="small">Each exam has at most one injection record, so the two counts are comparable. Join, then count <code>DISTINCT ci.exam_id</code>: if that number is lower than <code>count(*)</code>, an exam was injected twice and you must decide which record wins.</p>
+        </details>
+      </div>
+
+      <h3>Problems</h3>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 5.1</span><h4>Busiest day</h4><span class="small muted">easy</span></div>
+        <p>Which calendar day had the most exams? Return the date and the count.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT CAST(scheduled_at AS DATE) AS exam_date, count(*) AS exams
+FROM raw.exams
+GROUP BY exam_date
+ORDER BY exams DESC
+LIMIT 5;</code></pre></div>
+          <p class="small">The busiest days carry 32 exams across 8 rooms. Sanity-check that against operating hours: 32 studies across 8 rooms in a 10-hour day is roughly four studies per room, which is the utilisation story Week 3 makes precise.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 5.2</span><h4>Two-step pipeline shape</h4><span class="small muted">medium</span></div>
+        <p>Build a CTE <code>exam_metrics</code> with one row per exam (exam_id, body_part, scan_minutes, tat_minutes). Then report, per body part, the exam count and the percentage of exams whose report was signed within 60 minutes.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>WITH exam_metrics AS (
+    SELECT
+        e.exam_id,
+        e.body_part,
+        date_diff('minute', e.started_at, e.ended_at)          AS scan_minutes,
+        date_diff('minute', r.dictation_start, r.signed_at)    AS tat_minutes
+    FROM raw.exams e
+    LEFT JOIN raw.reports r USING (exam_id)
+    WHERE e.status = 'completed'
+)
+SELECT
+    body_part,
+    count(*) AS exams,
+    round(100.0 * sum(CASE WHEN tat_minutes &lt;= 60 THEN 1 ELSE 0 END)
+          / nullif(count(tat_minutes), 0), 1) AS pct_signed_within_60
+FROM exam_metrics
+GROUP BY body_part
+ORDER BY exams DESC;</code></pre></div>
+          <p class="small">Careful with the denominator: <code>count(tat_minutes)</code> counts only exams with a report, while <code>count(*)</code> would include the 153 with no report and understate the percentage. Choosing the right denominator is the whole job.</p>
+        </details>
+      </div>
+
+      <div class="exercise">
+        <div class="exercise-head"><span class="badge badge--warn">Problem 5.3</span><h4>The question you cannot answer yet</h4><span class="small muted">hard</span></div>
+        <p>Try to answer: "Is MR-104 slower than MR-101 after controlling for body part?" Write what you can, then write down in one sentence what blocks you.</p>
+        <details class="solution"><summary>Show solution</summary>
+          <div class="code code--sql"><div class="code-head"><span class="lang">sql</span></div><pre><code>SELECT
+    e.body_part,
+    round(avg(CASE WHEN e.scanner_id = 104 THEN date_diff('minute', e.started_at, e.ended_at) END), 1) AS mr104_avg,
+    round(avg(CASE WHEN e.scanner_id = 101 THEN date_diff('minute', e.started_at, e.ended_at) END), 1) AS mr101_avg,
+    count(CASE WHEN e.scanner_id = 104 THEN 1 END) AS mr104_exams,
+    count(CASE WHEN e.scanner_id = 101 THEN 1 END) AS mr101_exams
+FROM raw.exams e
+WHERE e.status = 'completed'
+GROUP BY e.body_part
+ORDER BY e.body_part;</code></pre></div>
+          <p class="small">You can produce the comparison. What you cannot yet do is explain it: rooms do not get the same protocol mix, and a case-mix adjustment needs a proper model, or at least a weighted average. Say that out loud in an interview and you sound like an engineer, not a query writer.</p>
+        </details>
+      </div>
+
+      <h3>Checkpoint</h3>
+      <ul class="checklist">
+        <li><input type="checkbox" data-task-id="w1d5-1" id="w1d5-1"><label for="w1d5-1">I can list the real order of execution from memory.</label></li>
+        <li><input type="checkbox" data-task-id="w1d5-2" id="w1d5-2"><label for="w1d5-2">I can rewrite a nested subquery as a CTE chain and back.</label></li>
+        <li><input type="checkbox" data-task-id="w1d5-3" id="w1d5-3"><label for="w1d5-3">I ran <code>EXPLAIN ANALYZE</code> at least once and can name the scan and aggregate steps.</label></li>
+        <li><input type="checkbox" data-task-id="w1d5-4" id="w1d5-4"><label for="w1d5-4">I know why choosing <code>count(*)</code> or <code>count(column)</code> changes a percentage.</label></li>
+      </ul>
+    </section>
+
+    <section class="day" id="project">
+      <div class="day-head">
+        <span class="day-badge">Project</span>
+        <span class="badge badge--violet">Solo</span>
+        <span class="small muted">2–3 hours</span>
+      </div>
+      <h2>Week 1 mini project: scanner capacity snapshot</h2>
+      <p class="day-goal"><b>Goal:</b> answer one operations question end to end with SQL you wrote yourself, and publish it as a small, readable repo.</p>
+
+      <p><strong>The question.</strong> The imaging director wants to know how much of the fleet's bookable time was actually used in the last complete quarter (April–June 2026), by room. She does not want a dashboard. She wants a query she can re-run.</p>
+
+      <h3>Deliverables</h3>
+      <ol class="steps">
+        <li><b>A folder in your repo</b><br><code>week-01-capacity/</code> with <code>README.md</code> and at least three <code>.sql</code> files.</li>
+        <li><b>Snapshot queries</b><br>Exams per room for the quarter, average scan minutes per room, and total scan minutes per room. Include cancelled and no-show counts as separate columns.</li>
+        <li><b>A capacity assumption you can defend</b><br>Pick bookable minutes per weekday per room, state it in the README, and compute utilisation. Show the formula in SQL, not in a spreadsheet.</li>
+        <li><b>One finding, in plain words</b><br>Three sentences: what the number is, which room differs most, and what you would check next.</li>
+        <li><b>One limitation</b><br>Name a weakness in your own analysis (missing scanner ids, duplicates, no weekend coverage).</li>
+      </ol>
+
+      <h3>Starter query</h3>
+      <div class="code code--sql">
+        <div class="code-head"><span class="lang">sql</span><span>capacity snapshot, incomplete on purpose</span></div>
+        <pre><code>SELECT
+    scanner_id,
+    count(*)                                                      AS exams,
+    sum(CASE WHEN status = 'completed' THEN 1 ELSE 0 END)          AS completed,
+    sum(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END)          AS cancelled,
+    round(avg(date_diff('minute', started_at, ended_at)), 1)       AS avg_scan_minutes
+FROM raw.exams
+WHERE scheduled_at &gt;= DATE '2026-04-01'
+  AND scheduled_at &lt;  DATE '2026-07-01'
+GROUP BY scanner_id
+ORDER BY scanner_id;</code></pre>
+      </div>
+      <p class="small muted">
+        This query has three known flaws you must fix: it ignores scan minutes for utilisation, it groups unassigned exams under
+        a null room, and it has no capacity denominator. Fixing them is the project.
+      </p>
+
+      <h3>Rubric (20 points)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Criterion</th><th>Points</th><th>What good looks like</th></tr></thead>
+          <tbody>
+            <tr><td>Correctness</td><td>6</td><td>Numbers match the data. Quarter boundaries exact. Duplicates acknowledged or removed.</td></tr>
+            <tr><td>SQL quality</td><td>5</td><td>Readable aliases, consistent casing, no <code>SELECT *</code> in the final queries, comments explain why.</td></tr>
+            <tr><td>Assumption</td><td>4</td><td>Capacity model written down and used consistently.</td></tr>
+            <tr><td>Communication</td><td>3</td><td>README readable by a non-technical manager in two minutes.</td></tr>
+            <tr><td>Honesty</td><td>2</td><td>Limitations stated. No invented precision.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Checkpoint</h3>
+      <ul class="checklist">
+        <li><input type="checkbox" data-task-id="w1p-1" id="w1p-1"><label for="w1p-1">My repo has a <code>week-01-capacity</code> folder with SQL and a README.</label></li>
+        <li><input type="checkbox" data-task-id="w1p-2" id="w1p-2"><label for="w1p-2">Every query runs from a clean database without edits.</label></li>
+        <li><input type="checkbox" data-task-id="w1p-3" id="w1p-3"><label for="w1p-3">I stated my capacity assumption and used it consistently.</label></li>
+        <li><input type="checkbox" data-task-id="w1p-4" id="w1p-4"><label for="w1p-4">I named at least one limitation of the analysis.</label></li>
+        <li><input type="checkbox" data-task-id="w1p-5" id="w1p-5"><label for="w1p-5">I committed the work with a message that says what changed.</label></li>
+      </ul>
+    </section>
+
+    <div class="callout callout--mri" style="margin-top:44px;">
+      <span class="callout-title">Next</span>
+      <p>Week 2 turns your query files into a pipeline: typed staging tables, deduplication, a star schema, and tests that fail when the data is wrong.</p>
+      <p style="margin-bottom:0;"><a class="btn btn--primary" href="week-2.html">Open Week 2 →</a> <a class="btn" href="projects.html">See all projects</a></p>
+    </div>
+
+  </main>
+</div>
+
+<footer class="footer">
+  <div class="footer-inner">
+    <div>
+      <strong style="color:var(--text);">MRI Ops SQL Bootcamp</strong><br>
+      Synthetic dataset · no protected health information.
+    </div>
+    <nav aria-label="Footer">
+      <a href="index.html">Overview</a>
+      <a href="setup.html">Lab setup</a>
+      <a href="postgres.html">PostgreSQL</a>
+      <a href="week-2.html">Week 2</a>
+      <a href="week-3.html">Week 3</a>
+      <a href="week-4.html">Week 4</a>
+      <a href="problems.html">Problems</a>
+      <a href="projects.html">Projects</a>
+      <a href="capstone.html">Capstone</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="assets/js/app.js"></script>
+</body>
+</html>
